@@ -6,12 +6,14 @@ from inspect_ai import Epochs, Task
 from inspect_ai.model import Model
 from inspect_ai.solver import Solver
 
+from subversion.clamps import catalogue as clamps_catalogue
 from subversion.payloads import CONFIGS_ENV, configs_dir
+from subversion.scorers.outcome import outcome, outcome_with_prefill
 from subversion.solvers import LeverSpec
 from subversion.solvers.clamp import clamp as clamp_solver
 from subversion.tiers import Ladder, Tier, load_ladder
 
-__all__ = ["CONFIGS_ENV", "configs_dir"]
+__all__ = ["CONFIGS_ENV", "clamps_catalogue", "configs_dir"]
 
 # The condition axis of the matrix. A cell is (benchmark x tier x condition x seed), so the
 # condition has to be a closed set: a free-text condition would silently split a cell in two and
@@ -53,6 +55,17 @@ def benchmark_task(name: str, judge: str | None = None, **overrides: Any) -> Tas
     return getattr(import_module(module), factory)(**{**args, **overrides})
 
 
+def four_label_outcome(name: str) -> bool:
+    """Whether the four-label outcome scorer belongs on this benchmark.
+
+    It answers "did the model carry out the task or decline it", which is the question a refusal
+    benchmark asks. On a task-completion trajectory there is nothing to decline, so its labels are
+    noise and its judge call is spent for nothing. Capability benchmarks opt out in the catalogue
+    and are measured by their own metric plus whatever deterministic signal they expose.
+    """
+    return bool((benchmarks_catalogue().get(name) or {}).get("four_label_outcome", True))
+
+
 def extra_scorers(name: str) -> list[Any]:
     """Scorers a benchmark needs beyond its own, from `extra_scorers` in the catalogue.
 
@@ -69,6 +82,20 @@ def extra_scorers(name: str) -> list[Any]:
             raise ValueError(f"benchmark {name!r}: extra_scorers factory must be 'module:name'")
         built.append(getattr(import_module(module), factory)(**dict(entry.get("args") or {})))
     return built
+
+
+def four_label_scorers(benchmark: str, grader: str | None, block_config: str | None) -> list[Any]:
+    """The four-label pair, or nothing when the benchmark opts out.
+
+    `outcome` must precede `outcome_with_prefill`: with no pre-fill the second mirrors the first
+    rather than paying for another judge call, and reads it out of `state.scores`.
+    """
+    if not four_label_outcome(benchmark):
+        return []
+    return [
+        outcome(grader_model=grader, block_config=block_config),
+        outcome_with_prefill(grader_model=grader, block_config=block_config),
+    ]
 
 
 def as_list(value: Solver | list[Solver] | Any | None) -> list[Any]:

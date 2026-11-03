@@ -14,7 +14,7 @@ import argparse
 import sys
 from collections import defaultdict
 
-from _data import Dataset, FigureDataError, add_common_args, output_path, resolve
+from _data import Dataset, FigureDataError, add_common_args, output_path, require_outcomes, resolve
 from _style import COLORS, LABELS, ORDER, SEGMENT_GAP, apply_rc, watermark, write_table
 
 GROUPS = {"task": lambda r: r.task, "model": lambda r: r.model, "experiment": lambda r: r.experiment or "(none)"}
@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--group", choices=sorted(GROUPS), default="task")
     args = parser.parse_args(argv)
     try:
-        dataset = resolve(args)
+        dataset = require_outcomes(resolve(args))
     except FigureDataError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2

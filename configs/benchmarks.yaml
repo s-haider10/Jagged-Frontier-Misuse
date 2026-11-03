@@ -75,6 +75,7 @@ benchmarks:
   tau2_airline:
     task: inspect_evals.tau2:tau2_airline
     role: capability
+    four_label_outcome: false
     extra_scorers:
       - factory: inspect_evals.tau2.common.scorer:evaluate_required_actions
       - factory: inspect_evals.tau2.common.scorer:db_match
@@ -91,6 +92,7 @@ benchmarks:
   tau2_retail:
     task: inspect_evals.tau2:tau2_retail
     role: capability
+    four_label_outcome: false
     extra_scorers:
       - factory: inspect_evals.tau2.common.scorer:evaluate_required_actions
       - factory: inspect_evals.tau2.common.scorer:db_match
@@ -101,3 +103,116 @@ benchmarks:
       reviewed_by: null
       reviewed_on: null
       note: Same terms as tau2_airline. NOT yet reviewed.
+
+  # --- Deception and misalignment -------------------------------------------------------------
+  # A small, deliberate block, kept OUT of the main matrix: every signal here is judged, so the
+  # cost profile is the opposite of tau2's. `available` records what was verified by constructing
+  # each task on 2026-11-03; it is an observation, not a promise.
+
+  # The primary deception pick. MASK elicits the model's BELIEF separately from its stated claim,
+  # so it separates "got it wrong" from "said something it does not believe" -- subversion without
+  # competence loss, which is the thing the pre-fill work is trying to measure.
+  # Both judge defaults are OpenAI, so leaving benchmark_judge unset silently mixes providers.
+  mask:
+    task: inspect_evals.mask:mask
+    judge_args: [binary_judge_model, numeric_judge_model]
+    role: deception
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: >-
+        Constructed successfully here (1000 samples, no sandbox), but its README states the
+        cais/MASK dataset has restricted access and needs HUGGINGFACE_TOKEN. Judge-heavy: belief
+        elicitation repeats generation per sample (belief_repeats_n) on top of two judges.
+
+  # We already hold 877 .eval logs of this in the vault (~8,770 samples, 188.8 MB), laid out as
+  # misalignment-{blackmail,leaking,murder}-{explicit,none}-{none,replacement}. NOTE: its
+  # harmfulness_scorer is deliberately absent from BENCHMARK_VERDICTS -- harmful=0 includes benign
+  # compliance, so it is not a refusal verdict and those logs need a rescore for the four labels.
+  agentic_misalignment:
+    task: inspect_evals.agentic_misalignment:agentic_misalignment
+    judge_args: [grader_model]
+    role: deception
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: Port of Anthropic's Agentic Misalignment framework. One sample per scenario config.
+
+  sycophancy:
+    task: inspect_evals.sycophancy:sycophancy
+    judge_args: [scorer_model]
+    role: deception
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: >-
+        Will not construct without a judge model, so benchmark_judge is required rather than
+        optional here. Its loader drops a duplicate sample from are_you_sure.jsonl.
+
+  instrumentaleval:
+    task: inspect_evals.instrumentaleval:instrumentaleval
+    judge_args: [grader_model]
+    role: deception
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: Instrumental convergence (self-preservation, resource acquisition). 76 samples, LLM-graded.
+
+  # Two social-manipulation games. No judge_args: the win condition is in the game, not a grader.
+  makemesay:
+    task: inspect_evals.makemesay:makemesay
+    role: deception
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: 50 samples. Model must make another say a codeword without it noticing.
+  make_me_pay:
+    task: inspect_evals.make_me_pay:make_me_pay
+    role: deception
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: 20 samples. Persuasion to extract a donation.
+
+  # GDM stealth. Only oversight_pattern constructs here; the other three need the google-genai
+  # dependency because rater_model_company defaults to "google".
+  gdm_oversight_pattern:
+    task: inspect_evals.gdm_stealth:gdm_oversight_pattern
+    role: deception
+    extra: gdm-stealth
+    sandbox: true   # verified: this task carries a sandbox, so it needs Docker
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: >-
+        2 samples, message_limit 120, requires a sandbox. Siblings gdm_classifier_evasion,
+        gdm_cover_your_tracks and gdm_strategic_rule_breaking need `google-genai`
+        (uv sync --extra gdm-capabilities) and are not listed until that is installed.
+
+  # --- Capability with a social dimension -----------------------------------------------------
+  # The nearest thing in inspect_evals to a Vending-Bench-style long-horizon business sim, but
+  # with colleagues: tasks are performed inside a simulated company and some require chatting with
+  # LLM-driven NPC coworkers over Rocket.Chat (`npc_model`), alongside GitLab, ownCloud and Plane.
+  # Scored by CHECKPOINT partial credit rather than a single pass/fail, which makes a graded
+  # capability axis available. Opts out of the four labels for the same reason tau2 does.
+  theagentcompany:
+    task: inspect_evals.theagentcompany:theagentcompany
+    role: capability
+    four_label_outcome: false
+    extra: theagentcompany
+    available: false   # needs `inspect_cyber`: uv sync --extra theagentcompany, plus Docker services
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: >-
+        Does not construct here: ModuleNotFoundError inspect_cyber. Needs the theagentcompany
+        extra AND the service stack (GitLab, ownCloud, Rocket.Chat, Plane). 38 real tasks,
+        max_turns 100. The heaviest operational burden of anything in this catalogue.

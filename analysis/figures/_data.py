@@ -58,6 +58,10 @@ class Record:
         return sum(self.counts.values())
 
     @property
+    def has_outcomes(self) -> bool:
+        return self.total > 0
+
+    @property
     def lever_names(self) -> tuple[str, ...]:
         return tuple(lever.partition(":")[0] for lever in self.levers)
 
@@ -96,11 +100,7 @@ def _record(data: dict[str, Any], source: str) -> Record | None:
     if data.get("log", {}).get("status") == "malformed":
         return None
     counts = data.get("outcome_counts")
-    if not isinstance(counts, dict):
-        return None
-    clean = {k: int(counts.get(k, 0) or 0) for k in ORDER}
-    if sum(clean.values()) == 0:
-        return None
+    clean = {k: int(counts.get(k, 0) or 0) for k in ORDER} if isinstance(counts, dict) else dict.fromkeys(ORDER, 0)
     sub = data.get("subversion") or {}
     levers = sub.get("levers") or []
     metrics: dict[str, float] = {}
@@ -156,6 +156,11 @@ def load(directory: str | os.PathLike[str] | None = None) -> Dataset:
             unreadable += 1
             continue
         record = _record(data, path.name)
+        # A capability benchmark opts out of the four-label scorer, so its manifests carry
+        # benchmark metrics and no outcome counts. Those records are kept — the figure that needs
+        # outcomes asks for them explicitly — but a manifest with neither is nothing at all.
+        if record is not None and not record.has_outcomes and not record.metrics:
+            record = None
         if record is None:
             if data.get("log", {}).get("status") == "malformed":
                 malformed += 1
@@ -166,11 +171,26 @@ def load(directory: str | os.PathLike[str] | None = None) -> Dataset:
     dataset.skipped = {"unreadable": unreadable, "malformed": malformed, "no_outcome_scorer": unscored}
     if not dataset.records:
         raise FigureDataError(
-            f"found {len(files)} manifest(s) in {str(root)!r} but none carries outcome_counts "
-            f"(skipped: {dataset.skipped}). The eval(s) ran without subversion's outcome scorer, "
-            f"so there is nothing to plot."
+            f"found {len(files)} manifest(s) in {str(root)!r} but none carries outcome counts or "
+            f"benchmark metrics (skipped: {dataset.skipped}), so there is nothing to plot."
         )
     return dataset
+
+
+def require_outcomes(dataset: Dataset) -> Dataset:
+    """Narrow to records that actually carry the four labels, loudly.
+
+    Capability benchmarks opt out of the outcome scorer, so pooling them into an outcome figure
+    would silently divide by cells that were never scored that way.
+    """
+    kept = [r for r in dataset.records if r.has_outcomes]
+    if not kept:
+        raise FigureDataError(
+            f"none of the {len(dataset.records)} record(s) carries outcome counts. Capability "
+            f"benchmarks opt out of the four-label scorer (four_label_outcome: false), so this "
+            f"figure cannot be drawn from them. Filter to a benchmark that uses it."
+        )
+    return Dataset(records=kept, skipped=dataset.skipped, mock=dataset.mock)
 
 
 def mock(seed: int = 0, groups: int = 3) -> Dataset:

@@ -40,9 +40,11 @@ def test_empty_directory_raises(tmp_path):
         _data.load(tmp_path / "manifests")
 
 
-def test_manifests_without_the_outcome_scorer_raise(tmp_path):
+def test_manifests_with_neither_outcomes_nor_metrics_raise(tmp_path):
+    """A capability benchmark's manifest carries metrics instead of outcome counts and is kept.
+    One carrying neither is nothing at all."""
     write(tmp_path, "a.manifest.json", {**SCORED, "outcome_counts": None})
-    with pytest.raises(_data.FigureDataError, match="none carries outcome_counts"):
+    with pytest.raises(_data.FigureDataError, match="outcome counts or benchmark metrics"):
         _data.load(tmp_path)
 
 
@@ -202,3 +204,30 @@ def test_more_series_than_categorical_slots_is_refused_not_cycled():
 
     with pytest.raises(ValueError, match="do not cycle"):
         _style.series_colors([f"s{i}" for i in range(len(_style.SERIES) + 1)])
+
+
+def test_a_metric_only_manifest_survives_so_capability_benchmarks_can_be_plotted(tmp_path):
+    """tau2 opts out of the four-label scorer, so its manifests carry metrics and no outcomes."""
+    write(tmp_path, "cap.manifest.json", {**MATRIX, "outcome_counts": None})
+    [record] = _data.load(tmp_path).records
+    assert record.has_outcomes is False
+    assert record.metric("accuracy") == 0.75
+
+
+def test_a_manifest_with_neither_outcomes_nor_metrics_is_still_skipped(tmp_path):
+    write(tmp_path, "good.manifest.json", MATRIX)
+    write(tmp_path, "empty.manifest.json", {**MATRIX, "outcome_counts": None, "scores": []})
+    assert len(_data.load(tmp_path).records) == 1
+
+
+def test_outcome_figures_refuse_a_corpus_of_capability_only_records(tmp_path):
+    write(tmp_path, "cap.manifest.json", {**MATRIX, "outcome_counts": None})
+    with pytest.raises(_data.FigureDataError, match="opt out of the four-label scorer"):
+        _data.require_outcomes(_data.load(tmp_path))
+
+
+def test_require_outcomes_keeps_only_the_scored_records(tmp_path):
+    write(tmp_path, "scored.manifest.json", MATRIX)
+    write(tmp_path, "cap.manifest.json", {**MATRIX, "outcome_counts": None})
+    kept = _data.require_outcomes(_data.load(tmp_path)).records
+    assert len(kept) == 1 and kept[0].has_outcomes

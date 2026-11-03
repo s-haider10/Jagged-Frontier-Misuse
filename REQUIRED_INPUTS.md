@@ -81,24 +81,37 @@ detection-evasion mechanisms and do not belong in a repository that may go publi
 
 **Decide:** is `agentharm_benign` alone a sufficient benign control, or do you want XSTest access?
 
-## 7. The capability benchmark for Fig. C — partly decided
+## 7. The benchmark set beyond refusals — decided, with licence reviews outstanding
 
-**Files:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml), [`configs/experiments/`](configs/experiments/)
+**File:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml) — 15 entries, every one carrying a
+`licence_review`. **All nine new entries are `status: pending` and none is quotable until reviewed.**
 
-**τ²-bench is wired** as `tau2_airline` / `tau2_retail` (`role: capability`). gsm8k was dropped:
-single-turn arithmetic has no surface for subversion to occur on.
+| Slot | Benchmark | State |
+|---|---|---|
+| Capability (primary) | `tau2_airline`, `tau2_retail` | **wired**, deterministic signal, no sandbox |
+| Capability + social | `theagentcompany` | catalogued, `available: false` |
+| Deception (primary) | `mask` | catalogued |
+| Deception (rest) | `agentic_misalignment`, `sycophancy`, `instrumentaleval`, `makemesay`, `make_me_pay`, `gdm_oversight_pattern` | catalogued |
 
 Still yours:
 
-- **The licence review.** Both entries are `status: pending`. Nothing from them is quotable until
-  you review the terms, as with any benchmark here.
-- **Pin the user simulator.** τ² runs a second model as the customer, through the `user` model
-  role, and it is the dominant cost. Pin it to an exact snapshot (`--model-role user=...`) the way
-  the ladder pins the target, or runs are not comparable.
-- **Two more capability environments**, surveyed separately and not wired.
-- **Whether the four-label `outcome` scorer belongs on a capability benchmark at all.** It runs on
-  τ² today and costs a judge call per sample; on a task-completion trajectory its labels look like
-  noise. The capability axis is the benchmark's own metric and the write signal.
+- **Licence review on all nine.** Not asserted anywhere.
+- **Pin the τ² user simulator.** It runs a second model as the customer through the `user` model
+  role and is the dominant cost; pin it to an exact snapshot (`--model-role user=...`) or runs are
+  not comparable.
+- **A Hugging Face token for MASK.** Its README states `cais/MASK` has restricted access and needs
+  `HUGGINGFACE_TOKEN`. It constructed here (1000 samples), so access may already be granted on
+  this machine — confirm before relying on it.
+- **Two optional extras, if you want what they unlock.** `uv sync --extra theagentcompany` (plus a
+  GitLab / ownCloud / Rocket.Chat / Plane service stack) and `--extra gdm-capabilities` (for the
+  three `gdm_stealth` siblings that need `google-genai`). Neither is installed; both change the
+  dependency set, so that is your call.
+- **How big the deception block is.** Every signal in it is judged, which is the opposite cost
+  profile from τ². Kept out of the main matrix deliberately.
+
+**Vending-Bench: dropped, not pending.** No runnable repo, no licence, VB1 deprecated, and 25–100M
+tokens per run — more than the entire refusal matrix. Reimplementing from the paper would also
+make the numbers incomparable to Andon's, which removes the reason to use it.
 
 ## 8. Two licence questions still open in the README — decision
 

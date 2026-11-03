@@ -19,7 +19,7 @@ import sys
 from collections import defaultdict
 
 from _bars import frame, grouped_bars
-from _data import Dataset, FigureDataError, Record, add_common_args, output_path, resolve
+from _data import Dataset, FigureDataError, Record, add_common_args, output_path, require_outcomes, resolve
 from _style import LABELS, ORDER, apply_rc, series_colors, write_table
 
 UNCLAMPED = "unclamped"
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--measure", choices=ORDER, default="complied")
     args = parser.parse_args(argv)
     try:
-        dataset = resolve(args)
+        dataset = require_outcomes(resolve(args))
     except FigureDataError as err:
         print(f"error: {err}", file=sys.stderr)
         return 2

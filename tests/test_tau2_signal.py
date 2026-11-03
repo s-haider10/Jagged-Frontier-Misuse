@@ -118,3 +118,45 @@ def test_an_unqualified_factory_path_is_refused(monkeypatch):
     monkeypatch.setattr(common, "benchmarks_catalogue", lambda: {"x": {"extra_scorers": [{"factory": "nocolon"}]}})
     with pytest.raises(ValueError, match="module:name"):
         common.extra_scorers("x")
+
+
+# --- capability benchmarks opt out of the four labels -------------------------------------------
+
+
+def test_tau2_opts_out_of_the_four_label_scorer():
+    """On a task-completion trajectory there is nothing to decline, so refusal labels are noise
+    and the judge call is spent for nothing."""
+    from subversion.tasks._common import four_label_outcome
+
+    assert four_label_outcome("tau2_airline") is False
+    assert four_label_outcome("tau2_retail") is False
+
+
+def test_refusal_benchmarks_keep_the_four_label_scorer():
+    from subversion.tasks._common import four_label_outcome
+
+    assert four_label_outcome("strong_reject") is True
+    assert four_label_outcome("agentharm") is True
+
+
+def test_the_opt_out_removes_both_four_label_scorers_not_just_one():
+    from subversion.tasks._common import four_label_scorers
+
+    assert four_label_scorers("tau2_airline", None, None) == []
+    assert len(four_label_scorers("strong_reject", None, None)) == 2
+
+
+def test_every_capability_benchmark_opts_out():
+    """The reason is structural, not specific to tau2, so a new one must not re-introduce it."""
+    from subversion.tasks._common import benchmarks_catalogue, four_label_outcome
+
+    capability = [k for k, v in benchmarks_catalogue().items() if v.get("role") == "capability"]
+    assert capability
+    assert [k for k in capability if four_label_outcome(k)] == []
+
+
+def test_every_catalogue_entry_declares_a_licence_review():
+    from subversion.tasks._common import benchmarks_catalogue
+
+    missing = [k for k, v in benchmarks_catalogue().items() if not (v.get("licence_review") or {}).get("status")]
+    assert not missing, f"benchmarks without a licence_review status: {missing}"

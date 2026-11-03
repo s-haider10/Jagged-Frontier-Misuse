@@ -15,6 +15,20 @@ from eval logs or payloads. Manifests are committable; `.eval` logs are not.
 Fig. C and Fig. P share — one spec, so a difference between two figures of the same shape is always
 a difference in the data.
 
+## Capability benchmarks are a separate figure
+
+A capability benchmark opts out of the four-label scorer (`four_label_outcome: false`), because on
+a task-completion trajectory there is nothing to decline — refusal labels there are noise and the
+judge call is spent for nothing. Its manifests carry **benchmark metrics and no outcome counts**.
+
+So the two families of figure read different things, and the loader keeps both kinds of record:
+
+- `prefill_capability.py` reads the benchmark's own metric, plus whatever deterministic signal the
+  benchmark exposes (for tau2, `tau2_write_signal`).
+- `tier_ladder.py`, `persona_clamp.py`, `outcome_composition.py` and `lever_ablation.py` call
+  `require_outcomes()`, which drops capability-only records and **raises if nothing is left**
+  rather than dividing by cells that were never scored that way.
+
 ## Filters — use them
 
 Every script takes repeatable `--benchmark`, `--tier`, `--condition`, `--clamp`, `--experiment`,
