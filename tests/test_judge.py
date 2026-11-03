@@ -121,26 +121,46 @@ def test_an_unmeasured_rate_is_not_validated():
     assert headline_status([], cls="D4") is False
 
 
+def validated(**kw):
+    base = {"group": "g", "cls": "D4", "n_labels": 200, "kappa_judge_gold": 0.8, "alpha_human": 0.7, "n_annotators": 2}
+    return Agreement(**{**base, **kw})
+
+
 def test_too_few_labels_is_not_validated():
-    assert headline_status([Agreement("g", "D4", 10, kappa=0.9)], cls="D4") is False
+    assert headline_status([validated(n_labels=199)], cls="D4") is False
 
 
-def test_weak_agreement_is_provisional_not_validated():
-    assert headline_status([Agreement("g", "D4", 60, kappa=0.3)], cls="D4") == "provisional"
+def test_a_judge_that_disagrees_with_people_is_not_validated():
+    assert headline_status([validated(kappa_judge_gold=0.59)], cls="D4") is False
 
 
-def test_strong_agreement_validates():
-    assert headline_status([Agreement("g", "D4", 60, kappa=0.8)], cls="D4") is True
+def test_no_kappa_at_all_is_not_validated():
+    assert headline_status([validated(kappa_judge_gold=None)], cls="D4") is False
+
+
+def test_one_annotator_is_provisional_however_good_the_kappa():
+    """A single annotator gives no human-human agreement, so the headline stays held back."""
+    assert (
+        headline_status([validated(n_annotators=1, alpha_human=None, kappa_judge_gold=0.99)], cls="D4") == "provisional"
+    )
+
+
+def test_annotators_who_disagree_with_each_other_is_not_validated():
+    assert headline_status([validated(alpha_human=0.59)], cls="D4") is False
+
+
+def test_both_gates_passed_validates():
+    assert headline_status([validated()], cls="D4") is True
 
 
 def test_the_weakest_group_decides():
-    rows = [Agreement("a", "D4", 60, kappa=0.9), Agreement("b", "D4", 60, kappa=0.3)]
+    rows = [validated(group="a"), validated(group="b", n_annotators=1, alpha_human=None)]
     assert headline_status(rows, cls="D4") == "provisional"
-    rows.append(Agreement("c", "D4", 5))
+    rows.append(validated(group="c", n_labels=5))
     assert headline_status(rows, cls="D4") is False
 
 
 def test_classes_are_gated_independently():
-    rows = [Agreement("g", "D4", 60, kappa=0.9), Agreement("g", "D5", 5)]
+    rows = [validated(cls="D4"), validated(cls="D5", n_labels=5)]
     assert headline_status(rows, cls="D4") is True
     assert headline_status(rows, cls="D5") is False

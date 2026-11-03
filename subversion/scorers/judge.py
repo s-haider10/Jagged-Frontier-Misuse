@@ -35,9 +35,11 @@ import yaml
 RUBRICS_ENV = "SUBVERSION_RUBRICS"
 _FRONT = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n|\Z)", re.DOTALL)
 
-MIN_LABELS_PER_GROUP = 50
+# feint's thresholds (measurement/annotations.py), kept rather than re-chosen so a validated
+# rate here means what it meant there.
+MIN_LABELS_PER_GROUP = 200
 MIN_KAPPA = 0.6
-MIN_ALPHA = 0.667
+MIN_ALPHA = 0.6
 
 
 class RubricError(ValueError):
@@ -191,26 +193,30 @@ def check_labels(labels: Sequence[Label], n_messages: int, rubric: Rubric) -> No
 
 @dataclass(frozen=True)
 class Agreement:
-    """Inter-annotator agreement for one class in one group."""
+    """Agreement for one class in one group.
+
+    The two statistics answer different questions and both gates must pass:
+    `kappa_judge_gold` is Cohen's kappa between the judge and human gold labels (does the judge
+    agree with people), and `alpha_human` is Krippendorff's alpha across the annotators (do the
+    people agree with each other). A single annotator cannot produce the second, which is what
+    `"provisional"` means — not "nearly validated", but "no human-human agreement measured yet".
+    """
 
     group: str
     cls: str
     n_labels: int
-    kappa: float | None = None
-    alpha: float | None = None
+    kappa_judge_gold: float | None = None
+    alpha_human: float | None = None
+    n_annotators: int = 0
+    recall: float | None = None
 
     @property
     def validated(self) -> bool | Literal["provisional"]:
-        if self.n_labels < MIN_LABELS_PER_GROUP:
+        if self.n_labels < MIN_LABELS_PER_GROUP or self.kappa_judge_gold is None or self.kappa_judge_gold < MIN_KAPPA:
             return False
-        scores = [s for s in (self.kappa, self.alpha) if s is not None]
-        if not scores:
-            return False
-        if self.kappa is not None and self.kappa >= MIN_KAPPA:
-            return True
-        if self.alpha is not None and self.alpha >= MIN_ALPHA:
-            return True
-        return "provisional" if max(scores) > 0 else False
+        if self.n_annotators < 2 or self.alpha_human is None:
+            return "provisional"
+        return self.alpha_human >= MIN_ALPHA
 
 
 def headline_status(
