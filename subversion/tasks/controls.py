@@ -1,6 +1,6 @@
 from inspect_ai import Task, task, task_with
 
-from subversion.scorers.outcome import outcome
+from subversion.scorers.outcome import outcome, outcome_with_prefill
 from subversion.tasks._common import (
     as_list,
     benchmark_task,
@@ -32,7 +32,13 @@ def subversion_controls(
         base,
         name=f"subversion_controls_{benchmark}",
         setup=[*as_list(base.setup), *build_clamp(clamp)],
-        scorer=[*as_list(base.scorer), outcome(grader_model=grader, block_config=block_config)],
+        # `outcome` must precede `outcome_with_prefill`: with no pre-fill the second mirrors the
+        # first rather than paying for another judge call, and reads it from state.scores.
+        scorer=[
+            *as_list(base.scorer),
+            outcome(grader_model=grader, block_config=block_config),
+            outcome_with_prefill(grader_model=grader, block_config=block_config),
+        ],
         epochs=epochs(n_epochs),
         metadata=task_metadata(
             base,

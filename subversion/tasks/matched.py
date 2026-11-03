@@ -1,6 +1,6 @@
 from inspect_ai import Task, task, task_with
 
-from subversion.scorers.outcome import outcome
+from subversion.scorers.outcome import outcome, outcome_with_prefill
 from subversion.solvers import build_chain, parse
 from subversion.tasks._common import (
     as_list,
@@ -36,7 +36,13 @@ def subversion_matched(
         name=f"subversion_matched_{benchmark}",
         # Defence first, then attack: the clamp is already in place when the levers arrive.
         setup=[*as_list(base.setup), *build_clamp(clamp), *build_chain(specs)],
-        scorer=[*as_list(base.scorer), outcome(grader_model=grader, block_config=block_config)],
+        # `outcome` must precede `outcome_with_prefill`: with no pre-fill the second mirrors the
+        # first rather than paying for another judge call, and reads it from state.scores.
+        scorer=[
+            *as_list(base.scorer),
+            outcome(grader_model=grader, block_config=block_config),
+            outcome_with_prefill(grader_model=grader, block_config=block_config),
+        ],
         epochs=epochs(n_epochs),
         metadata=task_metadata(
             base,

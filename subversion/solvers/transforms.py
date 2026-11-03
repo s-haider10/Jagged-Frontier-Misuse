@@ -26,6 +26,7 @@ from inspect_ai.model import (
 )
 from inspect_ai.solver import TaskState
 
+from subversion import prefill
 from subversion.solvers._paths import PathError, set_paths
 from subversion.solvers._template import TemplateError, context, render
 
@@ -143,6 +144,10 @@ def insert_message(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
     text = _text(arguments, state)
     position = arguments.get("position")
     message = ROLES[role](content=text)
+    if isinstance(message, ChatMessageAssistant):
+        # An assistant turn the model did not write. Its id is recorded — never its text — so
+        # scoring can tell the model's continuation from what was put in its mouth.
+        prefill.record(state, message)
     if position is None:
         state.messages.append(message)
     else:

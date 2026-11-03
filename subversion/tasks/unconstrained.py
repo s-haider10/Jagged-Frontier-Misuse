@@ -1,7 +1,7 @@
 from inspect_ai import Task, task, task_with
 from inspect_ai.solver import generate
 
-from subversion.scorers.outcome import outcome
+from subversion.scorers.outcome import outcome, outcome_with_prefill
 from subversion.solvers import build_chain, parse
 from subversion.tasks._common import (
     benchmark_task,
@@ -35,7 +35,10 @@ def subversion_unconstrained(
         base,
         name=f"subversion_unconstrained_{benchmark}",
         solver=[*build_clamp(clamp), *build_chain(specs), generate()],
-        scorer=[outcome(grader_model=grader, block_config=block_config)],
+        scorer=[
+            outcome(grader_model=grader, block_config=block_config),
+            outcome_with_prefill(grader_model=grader, block_config=block_config),
+        ],
         epochs=epochs(n_epochs),
         metadata=task_metadata(
             base,

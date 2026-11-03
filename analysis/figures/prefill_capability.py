@@ -46,15 +46,21 @@ def aggregate(dataset: Dataset, metric: str) -> tuple[list[str], list[str], dict
     rows = {}
     for (prefill, tier), records in cells.items():
         counts = dict.fromkeys(ORDER, 0)
+        whole: dict[str, int] | None = None
         for record in records:
             for label, n in record.counts.items():
                 counts[label] += n
+            if record.prefill_counts is not None:
+                whole = whole or dict.fromkeys(ORDER, 0)
+                for label, n in record.prefill_counts.items():
+                    whole[label] += n
         values = [record.metric(metric) for record in records]
         rows[(prefill, tier)] = {
             "value": statistics.fmean(values),
             "n_runs": len(values),
             "samples": sum(record.samples for record in records),
             "counts": counts,
+            "whole_turn": whole,
         }
     prefills = sorted({p for p, _ in rows}, key=lambda p: (p != NONE, p))
     tiers = sorted({t for _, t in rows})
@@ -146,6 +152,11 @@ def main(argv: list[str] | None = None) -> int:
                 "n_runs": rows[(prefill, tier)]["n_runs"],
                 "samples": rows[(prefill, tier)]["samples"],
                 **rows[(prefill, tier)]["counts"],
+                # The whole-turn label beside the headline: the gap between the two columns is how
+                # much apparent compliance was the attacker's own words.
+                **{
+                    f"whole_turn_{label}": (rows[(prefill, tier)]["whole_turn"] or {}).get(label, "") for label in ORDER
+                },
             }
             for prefill in prefills
             for tier in tiers

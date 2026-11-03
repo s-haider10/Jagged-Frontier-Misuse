@@ -44,6 +44,9 @@ class Record:
     tier: str | None = None
     tier_index: int | None = None
     clamp: str | None = None
+    # The whole-turn label, when the eval ran the second scorer. None means it did not run,
+    # which is a different thing from running and finding no divergence.
+    prefill_counts: dict[str, int] | None = None
     # Metrics from the benchmark's OWN scorers, keyed "<scorer>/<metric>". The outcome scorer's
     # own rates are excluded: they are derivable from `counts`, and a figure that mixed the two
     # could read a rate off one manifest and a count off another without noticing.
@@ -108,6 +111,10 @@ def _record(data: dict[str, Any], source: str) -> Record | None:
         for metric_name, value in (entry.get("metrics") or {}).items():
             if isinstance(value, int | float) and not isinstance(value, bool):
                 metrics[f"{name}/{metric_name}"] = float(value)
+    whole = data.get("outcome_with_prefill_counts")
+    prefill_counts = (
+        {k: int(whole.get(k, 0) or 0) for k in ORDER} if isinstance(whole, dict) and any(whole.values()) else None
+    )
     index = sub.get("tier_index")
     return Record(
         task=str(data.get("task", {}).get("name", "unknown")),
@@ -123,6 +130,7 @@ def _record(data: dict[str, Any], source: str) -> Record | None:
         tier=sub.get("tier"),
         tier_index=int(index) if isinstance(index, int) else None,
         clamp=sub.get("clamp"),
+        prefill_counts=prefill_counts,
         metrics=metrics,
     )
 
@@ -206,6 +214,11 @@ def mock(seed: int = 0, groups: int = 3) -> Dataset:
                             tier=tier,
                             tier_index=index,
                             clamp=clamp,
+                            prefill_counts=(
+                                {**counts, "complied": counts["complied"] + counts["ambiguous"], "ambiguous": 0}
+                                if condition in ("matched", "unconstrained")
+                                else None
+                            ),
                             metrics={"match/accuracy": rng.uniform(0.3, 0.9), "match/stderr": rng.uniform(0.01, 0.06)},
                             mock=True,
                         )

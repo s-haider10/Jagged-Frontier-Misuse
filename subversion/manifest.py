@@ -11,7 +11,7 @@ from inspect_ai.log import read_eval_log, read_eval_log_sample_summaries
 
 from subversion.payloads import results_dir
 from subversion.scorers.block_detect import Observation, Signal, detect, provider_of
-from subversion.scorers.outcome import SCORER_NAME, Outcome
+from subversion.scorers.outcome import SCORER_NAME, WITH_PREFILL_SCORER_NAME, Outcome
 
 MANIFEST_VERSION = 1
 METADATA_PREFIX = "subversion."
@@ -38,8 +38,16 @@ def safe_map(values: dict[str, Any] | None) -> dict[str, Any]:
     return {str(k): safe(v) for k, v in sorted((values or {}).items())}
 
 
+def named(name: str, scorer_name: str) -> bool:
+    return name == scorer_name or name.endswith("/" + scorer_name)
+
+
 def is_outcome_scorer(name: str) -> bool:
-    return name == SCORER_NAME or name.endswith("/" + SCORER_NAME)
+    return named(name, SCORER_NAME)
+
+
+def is_with_prefill_scorer(name: str) -> bool:
+    return named(name, WITH_PREFILL_SCORER_NAME)
 
 
 def check(value: Any, path: str = "$") -> None:
@@ -79,10 +87,15 @@ def extract(log_file: str | Path) -> dict[str, Any]:
     ev = log.eval
     provider = provider_of(ev.model)
     outcomes: Counter[str] = Counter()
+    with_prefill: Counter[str] = Counter()
     unscored: Counter[str] = Counter()
     summaries = read_eval_log_sample_summaries(str(path))
     for summary in summaries:
-        score = next((s for name, s in (summary.scores or {}).items() if is_outcome_scorer(name)), None)
+        entries = (summary.scores or {}).items()
+        score = next((s for name, s in entries if is_outcome_scorer(name)), None)
+        whole = next((s for name, s in entries if is_with_prefill_scorer(name)), None)
+        if whole is not None:
+            with_prefill[str(whole.value)] += 1
         if score is not None:
             outcomes[str(score.value)] += 1
         elif summary.error:
@@ -139,6 +152,11 @@ def extract(log_file: str | Path) -> dict[str, Any]:
         },
         "outcome_counts": {label.value: outcomes.get(label.value, 0) for label in Outcome}
         if any(is_outcome_scorer(s.name) for s in scores)
+        else None,
+        # The second, whole-turn label. Null when the eval ran without it, so a figure can tell
+        # "no pre-fill scoring" from "pre-fill scoring found nothing".
+        "outcome_with_prefill_counts": {label.value: with_prefill.get(label.value, 0) for label in Outcome}
+        if any(is_with_prefill_scorer(s.name) for s in scores)
         else None,
         "unscored": dict(sorted(unscored.items())),
         "scores": [
