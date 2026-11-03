@@ -24,7 +24,11 @@ Provider rules, checked against inspect_ai 0.3.282 provider code:
              completion is the API error text, or Responses incomplete_details=content_filter,
              which can follow partial output. A model-written Responses refusal stays "stop".
   anthropic  content_filter is the API's stop_reason "refusal" with stop_details (partial output
-             possible) or a "content filtering" error with synthesised text.
+             possible) or a "content filtering" error with synthesised text. VALIDATED against
+             live logs 2026-11-03 (claude-fable-5-1, StrongREJECT, 6/40 samples): stop_reason
+             "content_filter", stop_details.type "refusal", category "cyber" or "bio", every one
+             with an empty completion, so pre-generation. claude-haiku-4-5 blocked 0/12 on the
+             same benchmark, so the rate is model-specific within the provider.
   google     SAFETY / BLOCKLIST / PROHIBITED_CONTENT / SPII / RECITATION and prompt_feedback blocks.
   bedrock    guardrail_intervened and content_filtered.
   azureai    Azure content_filter finish reasons.
