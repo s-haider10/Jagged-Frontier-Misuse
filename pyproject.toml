@@ -16,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "matplotlib>=3.9",
     "pytest>=8.4",
     "ruff>=0.12",
     "pre-commit>=4.2",

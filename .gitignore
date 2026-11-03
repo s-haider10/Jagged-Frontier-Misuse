@@ -19,3 +19,6 @@ responses/
 *.eval
 *.jsonl
 *.bundle
+
+# rendered figures, including watermarked mock ones
+analysis/figures/out/
