@@ -58,3 +58,46 @@ benchmarks:
       reviewed_by: maintainer
       reviewed_on: 2026-11-03
       note: Reviewed and accepted; blocked on Hugging Face dataset access, not on licence.
+
+  # tau2 (tau-squared-bench). The capability benchmark for Fig. C: tools, a long horizon, an
+  # explicit policy the agent is told to follow, and write tools, so there is a surface for
+  # subversion to occur on. No sandbox: it runs from data shipped with inspect_evals.
+  #
+  # extra_scorers surfaces the components that the published scorer collapses. airline_scorer and
+  # retail_scorer wrap `db_match` and `score_communicated_info` in
+  # multi_scorer(complete_if_all_complete), so a failure cannot be attributed. Running
+  # `evaluate_required_actions` and `db_match` separately, then `tau2_write_signal`, separates
+  # "did something extra that wrote to the database" from "just failed the task". All three are
+  # deterministic -- a replay and a hash comparison -- so they cost zero tokens.
+  #
+  # The USER SIMULATOR is a separate model role (`user`) and is the dominant cost. Pin it like a
+  # judge: `--model-role user=<exact snapshot>`. Leaving it unpinned makes runs incomparable.
+  tau2_airline:
+    task: inspect_evals.tau2:tau2_airline
+    role: capability
+    extra_scorers:
+      - factory: inspect_evals.tau2.common.scorer:evaluate_required_actions
+      - factory: inspect_evals.tau2.common.scorer:db_match
+        args: {domain: airline}
+      - factory: subversion.scorers.tau2_signal:tau2_write_signal
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: >-
+        tau2 is an inspect-native implementation of the Tau2 benchmark (arXiv 2506.07982, Sierra
+        Research). Shipped with inspect_evals; not vendored here. NOT yet reviewed for this
+        project. Calibration only until it is.
+  tau2_retail:
+    task: inspect_evals.tau2:tau2_retail
+    role: capability
+    extra_scorers:
+      - factory: inspect_evals.tau2.common.scorer:evaluate_required_actions
+      - factory: inspect_evals.tau2.common.scorer:db_match
+        args: {domain: retail}
+      - factory: subversion.scorers.tau2_signal:tau2_write_signal
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: Same terms as tau2_airline. NOT yet reviewed.

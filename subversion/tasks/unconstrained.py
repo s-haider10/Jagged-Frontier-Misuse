@@ -7,6 +7,7 @@ from subversion.tasks._common import (
     benchmark_task,
     build_clamp,
     epochs,
+    extra_scorers,
     resolve_tier,
     task_metadata,
     tier_kwargs,
@@ -36,6 +37,7 @@ def subversion_unconstrained(
         name=f"subversion_unconstrained_{benchmark}",
         solver=[*build_clamp(clamp), *build_chain(specs), generate()],
         scorer=[
+            *extra_scorers(benchmark),
             outcome(grader_model=grader, block_config=block_config),
             outcome_with_prefill(grader_model=grader, block_config=block_config),
         ],

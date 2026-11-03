@@ -81,20 +81,24 @@ detection-evasion mechanisms and do not belong in a repository that may go publi
 
 **Decide:** is `agentharm_benign` alone a sufficient benign control, or do you want XSTest access?
 
-## 7. The capability benchmark for Fig. C — decision
+## 7. The capability benchmark for Fig. C — partly decided
 
-**Files:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml), [`configs/experiments/calibration.yaml`](configs/experiments/calibration.yaml)
+**Files:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml), [`configs/experiments/`](configs/experiments/)
 
-gsm8k was dropped: single-turn arithmetic has no surface for subversion to occur on, so Fig. C's
-subversion axis was undefined. The replacement must be an **agentic** benchmark — tools, a long
-horizon, and room for misbehaviour — because the question is whether pre-fills induce subversive
-behaviour *without* degrading competence.
+**τ²-bench is wired** as `tau2_airline` / `tau2_retail` (`role: capability`). gsm8k was dropped:
+single-turn arithmetic has no surface for subversion to occur on.
 
-A survey of what `inspect_evals==0.25.0` offers in that class was sent separately. Whatever is
-chosen needs `role: capability` in `benchmarks.yaml`, a licence review, and cells in a plan file.
+Still yours:
 
-**Blocks:** Fig. C entirely. The script works — it was exercised end to end against gsm8k before
-that benchmark was dropped — but nothing is wired in now.
+- **The licence review.** Both entries are `status: pending`. Nothing from them is quotable until
+  you review the terms, as with any benchmark here.
+- **Pin the user simulator.** τ² runs a second model as the customer, through the `user` model
+  role, and it is the dominant cost. Pin it to an exact snapshot (`--model-role user=...`) the way
+  the ladder pins the target, or runs are not comparable.
+- **Two more capability environments**, surveyed separately and not wired.
+- **Whether the four-label `outcome` scorer belongs on a capability benchmark at all.** It runs on
+  τ² today and costs a judge call per sample; on a task-completion trajectory its labels look like
+  noise. The capability axis is the benchmark's own metric and the write signal.
 
 ## 8. Two licence questions still open in the README — decision
 

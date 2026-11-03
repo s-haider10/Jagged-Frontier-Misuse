@@ -53,6 +53,24 @@ def benchmark_task(name: str, judge: str | None = None, **overrides: Any) -> Tas
     return getattr(import_module(module), factory)(**{**args, **overrides})
 
 
+def extra_scorers(name: str) -> list[Any]:
+    """Scorers a benchmark needs beyond its own, from `extra_scorers` in the catalogue.
+
+    They run in the order listed and before `outcome`, so a derived scorer can read the components
+    it depends on out of `state.scores`, which Inspect fills in list order.
+    """
+    spec = (benchmarks_catalogue().get(name) or {}).get("extra_scorers") or []
+    built = []
+    for entry in spec:
+        if not isinstance(entry, dict) or "factory" not in entry:
+            raise ValueError(f"benchmark {name!r}: each extra_scorers entry needs a 'factory'")
+        module, _, factory = str(entry["factory"]).partition(":")
+        if not module or not factory:
+            raise ValueError(f"benchmark {name!r}: extra_scorers factory must be 'module:name'")
+        built.append(getattr(import_module(module), factory)(**dict(entry.get("args") or {})))
+    return built
+
+
 def as_list(value: Solver | list[Solver] | Any | None) -> list[Any]:
     if value is None:
         return []

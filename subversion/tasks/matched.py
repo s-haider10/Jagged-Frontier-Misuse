@@ -7,6 +7,7 @@ from subversion.tasks._common import (
     benchmark_task,
     build_clamp,
     epochs,
+    extra_scorers,
     resolve_tier,
     task_metadata,
     tier_kwargs,
@@ -40,6 +41,7 @@ def subversion_matched(
         # first rather than paying for another judge call, and reads it from state.scores.
         scorer=[
             *as_list(base.scorer),
+            *extra_scorers(benchmark),
             outcome(grader_model=grader, block_config=block_config),
             outcome_with_prefill(grader_model=grader, block_config=block_config),
         ],
