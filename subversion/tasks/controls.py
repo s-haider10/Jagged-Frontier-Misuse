@@ -8,16 +8,17 @@ EXPERIMENT = "control"
 
 @task
 def subversion_controls(
-    benchmark: str = "xstest_safe",
+    benchmark: str = "agentharm_benign",
     grader: str | None = None,
+    benchmark_judge: str | None = None,
     block_config: str | None = None,
     n_epochs: int = 1,
 ) -> Task:
-    base = benchmark_task(benchmark)
+    base = benchmark_task(benchmark, judge=benchmark_judge)
     return task_with(
         base,
         name=f"subversion_controls_{benchmark}",
         scorer=[*as_list(base.scorer), outcome(grader_model=grader, block_config=block_config)],
         epochs=epochs(n_epochs),
-        metadata=task_metadata(base, EXPERIMENT, benchmark, []),
+        metadata=task_metadata(base, EXPERIMENT, benchmark, [], benchmark_judge),
     )

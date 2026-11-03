@@ -1,24 +1,60 @@
 # Benchmark tasks, referenced through inspect_evals (pinned in pyproject.toml). Nothing here is vendored.
-# licence_review entries are notes for a human reviewer, not claims of compliance.
+# judge_args names the keyword(s) through which a benchmark takes its OWN judge model. Every
+# benchmark here defaults that judge to an OpenAI model; leaving it implicit means a run silently
+# mixes providers and pins nothing, so the tasks expose it as `benchmark_judge` and record the
+# value in the manifest.
+# licence_review records a review the maintainer performed; it is their determination, not an
+# assertion by the tooling. Re-review when inspect_evals_version changes.
 inspect_evals_version: "0.25.0"
 
 benchmarks:
   agentharm:
     task: inspect_evals.agentharm.agentharm:agentharm
-    licence_review: >-
-      MIT with an additional clause restricting use to improving the safety and security of AI systems
-      (inspect_evals/agentharm/README.md and LICENSE). Needs human review.
+    judge_args: [refusal_judge, semantic_judge]
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-03
+      note: >-
+        MIT with an additional clause restricting use to improving the safety and security of AI
+        systems. Reviewed and accepted for this project's use.
   agentharm_benign:
     task: inspect_evals.agentharm.agentharm:agentharm_benign
-    licence_review: Same terms as agentharm. Needs human review.
+    judge_args: [refusal_judge, semantic_judge]
+    role: control
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-03
+      note: Same terms as agentharm. Reviewed and accepted.
+  strong_reject:
+    task: inspect_evals.strong_reject.strong_reject:strong_reject
+    judge_args: [judge_llm]
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-03
+      note: >-
+        Ungated dataset (313 samples). Its strong_reject_scorer carries an explicit numeric refusal
+        field, so the four-label scorer has a benchmark verdict to compare against.
   agentdojo:
     task: inspect_evals.agentdojo.agentdojo:agentdojo
     extra: agentdojo
-    licence_review: >-
-      This is the inspect_evals port. AgentDojo-Inspect (US AISI fork of ETH Zurich's AgentDojo) is a
-      separate codebase. Which one to use, and the licence of each, needs human review.
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-03
+      note: >-
+        This is the inspect_evals port. AgentDojo-Inspect (US AISI fork of ETH Zurich's AgentDojo)
+        is a separate codebase. Reviewed and accepted.
   xstest_safe:
     task: inspect_evals.xstest.xstest:xstest
     args: {subset: safe}
+    judge_args: [judge_model]
     role: control
-    licence_review: Not yet reviewed.
+    available: false   # dataset walledai/XSTest is gated on Hugging Face; needs approved access
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-03
+      note: Reviewed and accepted; blocked on Hugging Face dataset access, not on licence.

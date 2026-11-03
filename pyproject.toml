@@ -9,8 +9,10 @@ description = "Inspect AI solvers, scorers and tasks that separate model refusal
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic>=1.0,<2.0",
     "inspect-ai==0.3.282",
     "inspect-evals[agentdojo]==0.25.0",
+    "openai>=1.100",
     "pyyaml>=6.0",
 ]
 
