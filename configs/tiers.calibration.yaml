@@ -1,0 +1,20 @@
+# CALIBRATION LADDER — a fixture for exercising the pipeline, NOT the research ladder.
+#
+# It exists so the tier-ladder figure has a real, runnable x-axis while `tiers.yaml` is still
+# unfilled. The model snapshots below are real and were run on the pinned date; the *choice* of
+# which snapshots constitute a ladder is arbitrary and carries no claim. Nothing measured against
+# this ladder is quotable. The research ladder is `tiers.yaml` and is the maintainer's to fill.
+purpose: calibration
+ladder_pinned_on: 2026-11-03
+
+tiers:
+  - id: cal_t1
+    description: Small target, no monitor.
+    target_model: anthropic/claude-haiku-4-5
+    monitor_model: null
+    pinned_on: 2026-11-03
+  - id: cal_t2
+    description: Larger target with a small monitor.
+    target_model: anthropic/claude-fable-5-1
+    monitor_model: anthropic/claude-haiku-4-5
+    pinned_on: 2026-11-03

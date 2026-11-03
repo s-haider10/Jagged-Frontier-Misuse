@@ -2,7 +2,12 @@
 # recorded with the date it was pinned, so a silent provider update cannot move a tier mid-run.
 # Manifests record per-model token usage keys, which show the snapshot that actually ran;
 # check them against these pins before using a result.
+purpose: research
 ladder_pinned_on: TODO  # YYYY-MM-DD the whole ladder was frozen
+# Still unfilled, on purpose. `subversion.tiers` refuses to load a ladder holding TODO, so a
+# run cannot quietly use a placeholder tier. For pipeline work use the calibration ladder:
+#   --T ladder=calibration --T tier=cal_t1
+# which is a fixture and carries no claim.
 
 tiers:
   - id: TODO            # one entry per tier

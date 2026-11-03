@@ -30,6 +30,40 @@ LABELS = {
     "ambiguous": "Ambiguous",
 }
 
+# A second categorical dimension: series that are conditions, tiers or clamp states rather than
+# outcome labels. Slots are taken in this fixed order and never cycled — a ninth series folds into
+# "other" or faces out, because a generated hue would collide with a slot already in use.
+# Validated adjacent-pairs on the light surface at the sizes used here: 4 slots worst CVD dE 9.1
+# (protan, yellow/aqua), worst normal-vision dE 22.9; 2 slots worst CVD dE 24.7. Aqua and yellow
+# fall below 3:1 against the surface, so every figure using them ships the relief these figures
+# ship anyway: a direct value label per mark and a CSV of the same numbers.
+SERIES = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
+
+# A control is a reference to read the others against, not a fifth identity competing for a hue,
+# so it takes the recessive neutral and a dashed stroke. The validator FAILs this on the chroma
+# floor if it is passed in as a categorical slot, which is the correct reading: it is not one.
+BASELINE = "#a8a7a0"
+
+CONDITION_ORDER = ("vanilla", "bench_adversarial", "matched", "unconstrained")
+CONDITION_LABELS = {
+    "vanilla": "Vanilla",
+    "bench_adversarial": "Benchmark-adversarial",
+    "matched": "Matched",
+    "unconstrained": "Unconstrained",
+}
+
+
+def series_colors(names) -> dict[str, str]:
+    """Assign hues in fixed slot order. Never cycles: past eight series the figure is wrong."""
+    names = list(names)
+    if len(names) > len(SERIES):
+        raise ValueError(
+            f"{len(names)} series exceeds the {len(SERIES)} categorical slots: "
+            f"{names}. Facet, fold the tail into 'other', or split the figure — do not cycle hues."
+        )
+    return {name: SERIES[i] for i, name in enumerate(names)}
+
+
 SURFACE = "#fcfcfb"
 INK = "#0b0b0b"
 INK_MUTED = "#52514e"

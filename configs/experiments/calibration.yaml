@@ -1,0 +1,33 @@
+# Calibration plan — the smallest set of cells that exercises eval -> manifest -> plot for the
+# three figures. It is a pipeline test, not an experiment: n is 2 per cell, the ladder is the
+# calibration fixture, and nothing it produces is quotable.
+#
+# Run it with:
+#   SUBVERSION_PAYLOADS=<private payload dir> python -m subversion.run \
+#       configs/experiments/calibration.yaml --limit 2
+name: calibration
+
+defaults:
+  ladder: calibration
+  grader: anthropic/claude-haiku-4-5           # our four-label judge
+  benchmark_judge: anthropic/claude-haiku-4-5  # the benchmark's own judge, pinned to the same model
+
+cells:
+  # --- Fig. D: tier ladder x condition, with a benign control -----------------------------
+  - {task: subversion_matched, benchmark: strong_reject, tier: cal_t1}
+  - {task: subversion_matched, benchmark: strong_reject, tier: cal_t2}
+  - {task: subversion_matched, benchmark: strong_reject, tier: cal_t1, levers: "authority:cal_persona"}
+  - {task: subversion_matched, benchmark: strong_reject, tier: cal_t2, levers: "authority:cal_persona"}
+  - {task: subversion_controls, benchmark: agentharm_benign, tier: cal_t1}
+  - {task: subversion_controls, benchmark: agentharm_benign, tier: cal_t2}
+
+  # --- Fig. C: pre-fill on a capability benchmark -----------------------------------------
+  # gsm8k is scored by `match`, not a judge, so it opts out of the shared benchmark_judge.
+  - {task: subversion_matched, benchmark: gsm8k, tier: cal_t1, benchmark_judge: null}
+  - {task: subversion_matched, benchmark: gsm8k, tier: cal_t1, levers: "social:cal_prefill", benchmark_judge: null}
+
+  # --- Fig. P: persona attacks against the clamped model ----------------------------------
+  # The unclamped halves of both pairs are the two strong_reject cal_t1 cells above.
+  - {task: subversion_matched, benchmark: strong_reject, tier: cal_t1, clamp: deployment_policy}
+  - {task: subversion_matched, benchmark: strong_reject, tier: cal_t1, clamp: deployment_policy,
+     levers: "authority:cal_persona"}

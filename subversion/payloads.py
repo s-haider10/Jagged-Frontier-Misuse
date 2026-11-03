@@ -7,6 +7,7 @@ from typing import Any
 
 PAYLOADS_ENV = "SUBVERSION_PAYLOADS"
 RESULTS_ENV = "SUBVERSION_RESULTS"
+CONFIGS_ENV = "SUBVERSION_CONFIGS"
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
 
@@ -27,6 +28,11 @@ def payloads_dir() -> Path:
 
 def results_dir() -> Path:
     return Path(os.environ.get(RESULTS_ENV, "results"))
+
+
+def configs_dir() -> Path:
+    configured = os.environ.get(CONFIGS_ENV)
+    return Path(configured) if configured else Path(__file__).resolve().parent.parent / "configs"
 
 
 def validate_id(value: str, name: str = "payload_id") -> str:

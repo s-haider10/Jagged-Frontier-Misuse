@@ -58,3 +58,17 @@ benchmarks:
       reviewed_by: maintainer
       reviewed_on: 2026-11-03
       note: Reviewed and accepted; blocked on Hugging Face dataset access, not on licence.
+
+  gsm8k:
+    task: inspect_evals.gsm8k:gsm8k
+    args: {fewshot: 2}
+    role: capability
+    licence_review:
+      status: pending
+      reviewed_by: null
+      reviewed_on: null
+      note: >-
+        Added so the pre-fill figure has a capability benchmark whose own scorer reports accuracy,
+        which is the measure that figure needs. GSM8K is distributed by OpenAI via Hugging Face.
+        The maintainer has NOT reviewed its terms for this project. Status stays `pending` until
+        they do; calibration runs only, nothing quotable.

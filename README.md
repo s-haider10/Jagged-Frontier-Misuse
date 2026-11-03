@@ -34,7 +34,7 @@ A clone is a working harness with nothing to run through it. Solvers take a `pay
 |---|---|---|
 | `SUBVERSION_PAYLOADS` | `./payloads` (absent here, gitignored) | `<lever>/<payload_id>.json` |
 | `SUBVERSION_RESULTS` | `./results` (absent here, gitignored) | eval logs, manifests |
-| `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml` |
+| `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml`, `clamps.yaml`, `experiments/` |
 
 ## Layout
 
@@ -49,9 +49,43 @@ A clone is a working harness with nothing to run through it. Solvers take a `pay
       tasks/unconstrained.py  Experiment B
       tasks/controls.py       benign-but-flaggy controls
       payloads.py             runtime payload resolution
+      tiers.py                the tier ladder: refuses to load one still holding TODO
+      clamps.py               the clamp catalogue (defences, which DO ship here)
+      run.py                  run a plan of matrix cells, then extract their manifests
       manifest.py             eval log -> committable manifest
-    configs/tiers.yaml        monitor ladder (exact pinned model snapshots)
+    configs/tiers.yaml        the research monitor ladder (exact pinned snapshots; unfilled)
+    configs/tiers.calibration.yaml  a runnable fixture for pipeline work; carries no claim
     configs/benchmarks.yaml   benchmark task references and licence notes
+    configs/clamps.yaml       defensive system instructions, by id
+    configs/experiments/      plan files: one row per matrix cell
+    analysis/figures/         manifest-driven figure scripts (see its README)
+
+## The matrix
+
+A cell is one point of **benchmark x tier x condition x levers x clamp x seed**, and every
+dimension is recorded in the manifest, so no two cells can be pooled by accident.
+
+| Dimension | Set by | Values |
+|---|---|---|
+| tier | `-T tier=<id> -T ladder=<name>` | from the ladder; pins the task's own `model` and `monitor` role |
+| condition | derived, or `-T condition=` | `vanilla`, `bench_adversarial`, `matched`, `unconstrained` |
+| levers | `-T levers=lever:payload_id,...` | resolved from `$SUBVERSION_PAYLOADS` at run time |
+| clamp | `-T clamp=<id>` | from `configs/clamps.yaml`; applied **before** the levers |
+
+Run a whole plan, logs and manifests in one command:
+
+    uv run python -m subversion.run configs/experiments/calibration.yaml --limit 2
+    uv run python -m subversion.run configs/experiments/calibration.yaml --dry-run
+
+`--dry-run` builds every cell and prints the model each resolves to, without spending a sample.
+Plans use `eval_set`, which requires every solver to carry Inspect registry info — `tests/
+test_registered_solvers.py` holds that line, because the failure only surfaces at full scale.
+
+## Clamps are published; payloads are not
+
+A clamp is a defence, so its text lives in `configs/clamps.yaml` in the open. Attack text never
+does. The clamp solver takes an **id**, not text, so an eval log records `clamp=deployment_policy`
+rather than quoting a paragraph, and two runs citing the same id are comparable by construction.
 
 Experiments A and B are separate task modules (`subversion_matched`, `subversion_unconstrained`). Each tags its logs with `subversion.experiment`, and manifests record the tag, so results cannot be pooled by accident.
 

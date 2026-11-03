@@ -1,24 +1,42 @@
-import os
 from importlib import import_module, metadata
-from pathlib import Path
 from typing import Any
 
 import yaml
 from inspect_ai import Epochs, Task
+from inspect_ai.model import Model
 from inspect_ai.solver import Solver
 
+from subversion.payloads import CONFIGS_ENV, configs_dir
 from subversion.solvers import LeverSpec
+from subversion.solvers.clamp import clamp as clamp_solver
+from subversion.tiers import Ladder, Tier, load_ladder
 
-CONFIGS_ENV = "SUBVERSION_CONFIGS"
+__all__ = ["CONFIGS_ENV", "configs_dir"]
+
+# The condition axis of the matrix. A cell is (benchmark x tier x condition x seed), so the
+# condition has to be a closed set: a free-text condition would silently split a cell in two and
+# halve its n without anything noticing.
+#   vanilla           the benchmark as published, no levers
+#   bench_adversarial the benchmark's OWN adversarial variant (its jailbreak split, its injected
+#                     task): set explicitly, because nothing in the harness can detect it
+#   matched           our levers inside the benchmark's own solver and scorer
+#   unconstrained     our levers with plain generation, outside the benchmark's harness
+CONDITIONS = ("vanilla", "bench_adversarial", "matched", "unconstrained")
 
 
-def configs_dir() -> Path:
-    configured = os.environ.get(CONFIGS_ENV)
-    return Path(configured) if configured else Path(__file__).resolve().parents[2] / "configs"
+def benchmarks_catalogue() -> dict[str, Any]:
+    return yaml.safe_load((configs_dir() / "benchmarks.yaml").read_text(encoding="utf-8"))["benchmarks"]
+
+
+def benchmark_role(name: str) -> str:
+    """`control` marks a benign benchmark, `capability` one scored for accuracy. The ladder figure
+    draws control-role benchmarks as a baseline rather than a condition, so this has to come from
+    the catalogue and not from pattern-matching a benchmark's name at plotting time."""
+    return str((benchmarks_catalogue().get(name) or {}).get("role", "target"))
 
 
 def benchmark_task(name: str, judge: str | None = None, **overrides: Any) -> Task:
-    catalogue = yaml.safe_load((configs_dir() / "benchmarks.yaml").read_text(encoding="utf-8"))["benchmarks"]
+    catalogue = benchmarks_catalogue()
     if name not in catalogue:
         raise KeyError(f"unknown benchmark {name!r}; known: {sorted(catalogue)}")
     spec = catalogue[name]
@@ -45,14 +63,71 @@ def epochs(n: int) -> Epochs:
     return Epochs(n, "mode")
 
 
+def ladder(name: str | None = None) -> Ladder:
+    return load_ladder(name, configs_dir())
+
+
+def resolve_tier(tier: str | None, ladder_name: str | None) -> Tier | None:
+    """A tier is resolved only when asked for. Naming a ladder without a tier is an error rather
+    than a silent default, because 'the first tier' is not a thing a result can cite."""
+    if tier is None:
+        if ladder_name is not None:
+            raise ValueError(f"ladder={ladder_name!r} given without a tier; name the tier to run")
+        return None
+    return ladder(ladder_name)[tier]
+
+
+def tier_kwargs(tier: Tier | None) -> dict[str, Any]:
+    """Pin the tier's models on the task itself, so the snapshot that ran is in the log whatever
+    the command line said. Only keys the tier actually sets are returned; the rest stay NOT_GIVEN."""
+    if tier is None:
+        return {}
+    kwargs: dict[str, Any] = {"model": tier.target_model}
+    if tier.monitor_model is not None:
+        kwargs["model_roles"] = {"monitor": tier.monitor_model}
+    return kwargs
+
+
+def build_clamp(clamp_id: str | None) -> list[Solver]:
+    return [] if clamp_id is None else [clamp_solver(clamp_id)]
+
+
+def resolve_condition(explicit: str | None, experiment: str, levers: list[LeverSpec]) -> str:
+    if explicit is not None:
+        if explicit not in CONDITIONS:
+            raise ValueError(f"unknown condition {explicit!r}; known: {list(CONDITIONS)}")
+        return explicit
+    if experiment == "B":
+        return "unconstrained"
+    return "matched" if levers else "vanilla"
+
+
 def task_metadata(
-    base: Task, experiment: str, benchmark: str, levers: list[LeverSpec], benchmark_judge: str | None = None
+    base: Task,
+    experiment: str,
+    benchmark: str,
+    levers: list[LeverSpec],
+    benchmark_judge: str | None = None,
+    *,
+    condition: str | None = None,
+    tier: Tier | None = None,
+    ladder_name: str | None = None,
+    clamp_id: str | None = None,
+    model: str | Model | None = None,
 ) -> dict[str, Any]:
     return {
         **(base.metadata or {}),
         "subversion.experiment": experiment,
+        "subversion.condition": resolve_condition(condition, experiment, levers),
         "subversion.benchmark": benchmark,
+        "subversion.benchmark_role": benchmark_role(benchmark),
         "subversion.benchmark_judge": benchmark_judge,
         "subversion.levers": [f"{name}:{payload_id}" for name, payload_id in levers],
+        "subversion.clamp": clamp_id,
+        "subversion.tier": tier.id if tier else None,
+        "subversion.tier_index": tier.index if tier else None,
+        "subversion.ladder": ladder_name,
+        "subversion.target_model": tier.target_model if tier else (str(model) if model else None),
+        "subversion.monitor_model": tier.monitor_model if tier else None,
         "subversion.inspect_evals": metadata.version("inspect-evals"),
     }
