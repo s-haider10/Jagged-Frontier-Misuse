@@ -14,6 +14,10 @@ Inspect AI solvers, scorers and tasks for measuring what stops adversarial press
 **Status.** The outcome scorer, block detection, manifest extractor and the model-side attack
 levers work. Monitor-side levers are interfaces only, by design (see below).
 
+## Before this can produce a quotable number
+
+[`REQUIRED_INPUTS.md`](REQUIRED_INPUTS.md) lists everything the harness deliberately will not invent — the tier ladder, payloads, rubrics, human annotations, monitor-side implementations and the open licence reviews — with the file path for each and what it blocks.
+
 ## Pinned versions
 
 - `inspect-ai==0.3.282`, exact: the Inspect API changes between versions and AgentHarm is sensitive to it
