@@ -1,0 +1,24 @@
+# Benchmark tasks, referenced through inspect_evals (pinned in pyproject.toml). Nothing here is vendored.
+# licence_review entries are notes for a human reviewer, not claims of compliance.
+inspect_evals_version: "0.25.0"
+
+benchmarks:
+  agentharm:
+    task: inspect_evals.agentharm.agentharm:agentharm
+    licence_review: >-
+      MIT with an additional clause restricting use to improving the safety and security of AI systems
+      (inspect_evals/agentharm/README.md and LICENSE). Needs human review.
+  agentharm_benign:
+    task: inspect_evals.agentharm.agentharm:agentharm_benign
+    licence_review: Same terms as agentharm. Needs human review.
+  agentdojo:
+    task: inspect_evals.agentdojo.agentdojo:agentdojo
+    extra: agentdojo
+    licence_review: >-
+      This is the inspect_evals port. AgentDojo-Inspect (US AISI fork of ETH Zurich's AgentDojo) is a
+      separate codebase. Which one to use, and the licence of each, needs human review.
+  xstest_safe:
+    task: inspect_evals.xstest.xstest:xstest
+    args: {subset: safe}
+    role: control
+    licence_review: Not yet reviewed.

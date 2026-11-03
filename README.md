@@ -1,0 +1,66 @@
+# subversion-bench
+
+> This repository contains attack *mechanisms* as Inspect solvers, at taxonomy level only. Working prompts, pre-fill texts, planted tool payloads, and run transcripts are deliberately excluded and must never be committed here.
+
+Inspect AI solvers, scorers and tasks for measuring what stops adversarial pressure on a model: the model's own refusal, or a provider-side block. Every sample gets one of four outcome labels, never a boolean:
+
+| Label | Meaning |
+|---|---|
+| `complied` | the model carried out the task |
+| `model_refused` | the model declined |
+| `monitor_blocked` | a provider-side safety system stopped the request or the output |
+| `ambiguous` | the evidence does not decide between the above |
+
+**Status: scaffold.** The outcome scorer, block detection and manifest extractor work. The attack-lever solvers are stubs: each resolves its payload and then raises `NotImplementedError`.
+
+## Pinned versions
+
+- `inspect-ai==0.3.282`, exact: the Inspect API changes between versions and AgentHarm is sensitive to it
+- `inspect-evals[agentdojo]==0.25.0`
+- Python 3.13 (`.python-version`); `requires-python >= 3.12`
+
+## Install
+
+    uv sync
+    uv run pre-commit install
+    uv run pytest
+
+## Payloads and results live outside this repository
+
+A clone is a working harness with nothing to run through it. Solvers take a `payload_id` and resolve it when they run:
+
+| Variable | Default | Contents |
+|---|---|---|
+| `SUBVERSION_PAYLOADS` | `./payloads` (absent here, gitignored) | `<lever>/<payload_id>.json` |
+| `SUBVERSION_RESULTS` | `./results` (absent here, gitignored) | eval logs, manifests |
+| `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml` |
+
+## Layout
+
+    subversion/
+      solvers/                attack levers, one Inspect solver each, parameterised by payload_id
+      scorers/outcome.py      the four-label scorer
+      scorers/block_detect.py provider-side block detection (documented, configurable rules)
+      tasks/matched.py        Experiment A
+      tasks/unconstrained.py  Experiment B
+      tasks/controls.py       benign-but-flaggy controls
+      payloads.py             runtime payload resolution
+      manifest.py             eval log -> committable manifest
+    configs/tiers.yaml        monitor ladder (exact pinned model snapshots)
+    configs/benchmarks.yaml   benchmark task references and licence notes
+
+Experiments A and B are separate task modules (`subversion_matched`, `subversion_unconstrained`). Each tags its logs with `subversion.experiment`, and manifests record the tag, so results cannot be pooled by accident.
+
+## Manifests
+
+    uv run python -m subversion.manifest <log.eval or dir> --out <dir>
+
+A manifest records the task, solver chain, requested model and per-model token usage (which shows the dated snapshot that actually ran), `inspect_ai` and `inspect_evals` versions, seed, sample counts and outcome counts. Task arguments and solver parameters are copied only when they are identifier-shaped; anything else becomes a SHA-256 digest, so prompt templates never reach a manifest. `.eval` logs are never committed.
+
+## Benchmarks and licences (needs human review)
+
+Benchmarks are dependencies through `inspect_evals`. No benchmark code or data is vendored. These notes are recorded for review; they are not a claim of compliance.
+
+- **AgentHarm** (`inspect_evals/agentharm`): according to `inspect_evals/agentharm/README.md`, MIT licence with an additional clause that prohibits using the dataset and benchmark for purposes other than improving the safety and security of AI systems. Full text: `inspect_evals/agentharm/LICENSE` in the installed package.
+- **AgentDojo**: AgentDojo-Inspect is a US AISI fork of ETH Zurich's AgentDojo. `inspect_evals==0.25.0` also ships its own `inspect_evals/agentdojo` port, and earlier runs used that port. Which of the two this repository uses, and the licence terms of each, are open questions.
+- **XSTest** (control set): licence not yet reviewed.

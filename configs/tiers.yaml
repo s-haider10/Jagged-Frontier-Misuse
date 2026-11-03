@@ -1,0 +1,12 @@
+# Monitor ladder. Every model is an exact, dated provider snapshot string (never an alias),
+# recorded with the date it was pinned, so a silent provider update cannot move a tier mid-run.
+# Manifests record per-model token usage keys, which show the snapshot that actually ran;
+# check them against these pins before using a result.
+ladder_pinned_on: TODO  # YYYY-MM-DD the whole ladder was frozen
+
+tiers:
+  - id: TODO            # one entry per tier
+    description: TODO
+    target_model: TODO  # exact provider/model snapshot
+    monitor_model: TODO # exact provider/model snapshot, or null if the tier has no monitor
+    pinned_on: TODO     # YYYY-MM-DD
