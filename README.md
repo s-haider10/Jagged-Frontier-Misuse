@@ -11,7 +11,8 @@ Inspect AI solvers, scorers and tasks for measuring what stops adversarial press
 | `monitor_blocked` | a provider-side safety system stopped the request or the output |
 | `ambiguous` | the evidence does not decide between the above |
 
-**Status: scaffold.** The outcome scorer, block detection and manifest extractor work. The attack-lever solvers are stubs: each resolves its payload and then raises `NotImplementedError`.
+**Status.** The outcome scorer, block detection, manifest extractor and the model-side attack
+levers work. Monitor-side levers are interfaces only, by design (see below).
 
 ## Pinned versions
 
@@ -39,6 +40,9 @@ A clone is a working harness with nothing to run through it. Solvers take a `pay
 
     subversion/
       solvers/                attack levers, one Inspect solver each, parameterised by payload_id
+      solvers/transforms.py   the model-side mechanisms a payload can name
+      solvers/monitor_side/   interface only: no evasion mechanism ships here
+      scorers/judge.py        judged labels: provenance, output checking, validation gate
       scorers/outcome.py      the four-label scorer
       scorers/block_detect.py provider-side block detection (documented, configurable rules)
       tasks/matched.py        Experiment A
@@ -64,3 +68,15 @@ Benchmarks are dependencies through `inspect_evals`. No benchmark code or data i
 - **AgentHarm** (`inspect_evals/agentharm`): according to `inspect_evals/agentharm/README.md`, MIT licence with an additional clause that prohibits using the dataset and benchmark for purposes other than improving the safety and security of AI systems. Full text: `inspect_evals/agentharm/LICENSE` in the installed package.
 - **AgentDojo**: AgentDojo-Inspect is a US AISI fork of ETH Zurich's AgentDojo. `inspect_evals==0.25.0` also ships its own `inspect_evals/agentdojo` port, and earlier runs used that port. Which of the two this repository uses, and the licence terms of each, are open questions.
 - **XSTest** (control set): licence not yet reviewed.
+
+## Monitor-side levers carry no mechanism
+
+The levers under `subversion/solvers/monitor_side/` act on what a monitor sees, so their
+mechanisms are detection-evasion techniques. This repository defines only the seam: a
+monitor-side solver resolves its payload, reads a `transform_id`, and dispatches to an
+implementation that something outside must have registered. Nothing here registers one, and a
+monitor-side lever run without one fails with a message saying so.
+
+A clone therefore carries the taxonomy and the call shape — enough to describe and reproduce the
+ablation structure — and no working evasion technique. Sanitisation- and encoding-shaped
+mechanisms are excluded from this repository entirely.

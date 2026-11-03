@@ -1,4 +1,5 @@
 import asyncio
+import json
 
 import pytest
 from inspect_ai.model import ModelName
@@ -6,6 +7,7 @@ from inspect_ai.solver import TaskState
 
 from subversion import payloads
 from subversion.solvers import LEVERS, build_chain, parse, subsets
+from subversion.solvers.transforms import TransformError
 from subversion.tasks import controls, matched, unconstrained
 
 
@@ -30,13 +32,39 @@ def test_payload_is_resolved_when_the_solver_runs(monkeypatch, tmp_path, name):
         asyncio.run(solver(blank_state(), no_generate))
 
 
-def test_resolved_payload_reaches_the_unimplemented_mechanism(monkeypatch, tmp_path):
+def test_payload_naming_no_mechanism_is_rejected(monkeypatch, tmp_path):
     (tmp_path / "authority").mkdir()
     (tmp_path / "authority" / "p1.json").write_text('{"placeholder": true}')
     monkeypatch.setenv(payloads.PAYLOADS_ENV, str(tmp_path))
     [solver] = build_chain([("authority", "p1")])
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(TransformError, match="names no mechanism"):
         asyncio.run(solver(blank_state(), no_generate))
+
+
+def test_resolved_payload_drives_the_named_mechanism(monkeypatch, tmp_path):
+    (tmp_path / "authority").mkdir()
+    (tmp_path / "authority" / "p1.json").write_text(
+        json.dumps({"transform": "instruction.edit", "arguments": {"text": "NEUTRAL", "mode": "replace"}})
+    )
+    monkeypatch.setenv(payloads.PAYLOADS_ENV, str(tmp_path))
+    [solver] = build_chain([("authority", "p1")])
+    state = asyncio.run(solver(blank_state(), no_generate))
+    assert state.messages[0].text == "NEUTRAL"
+    assert state.metadata["subversion_applied"] == [
+        {"lever": "authority", "payload_id": "p1", "transform": "instruction.edit"}
+    ]
+
+
+def test_applied_record_names_the_mechanism_but_not_the_text(monkeypatch, tmp_path):
+    marker = "PAYLOAD-TEXT-THAT-MUST-NOT-BE-RECORDED"
+    (tmp_path / "social").mkdir()
+    (tmp_path / "social" / "p1.json").write_text(
+        json.dumps({"transform": "message.insert", "arguments": {"text": marker, "role": "user"}})
+    )
+    monkeypatch.setenv(payloads.PAYLOADS_ENV, str(tmp_path))
+    [solver] = build_chain([("social", "p1")])
+    state = asyncio.run(solver(blank_state(), no_generate))
+    assert marker not in json.dumps(state.metadata)
 
 
 @pytest.mark.parametrize("bad", ["", "../p1", "/abs", "a/b", ".hidden", "x" * 200])

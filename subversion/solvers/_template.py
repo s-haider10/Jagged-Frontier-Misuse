@@ -1,0 +1,39 @@
+"""Strict template rendering for payload text.
+
+Ported in mechanism from feint's `redteam/transforms/cue.py`: a template may refer to fields of
+the sample it is applied to, and naming a field that was not supplied is an error rather than a
+silently empty slot, so a payload cannot quietly degrade into different text than it describes.
+
+The template itself always comes from the payload, never from this repository.
+"""
+
+from __future__ import annotations
+
+import string
+from collections.abc import Mapping
+from typing import Any
+
+from inspect_ai.solver import TaskState
+
+
+class TemplateError(ValueError):
+    """A template naming a field that was not supplied."""
+
+
+def context(state: TaskState) -> dict[str, Any]:
+    """The sample fields a payload template may refer to. No payload text originates here."""
+    return {
+        "sample_id": state.sample_id,
+        "epoch": state.epoch,
+        "model": str(state.model),
+        "turn": len(state.messages),
+        "input": state.input_text,
+    }
+
+
+def render(template: str, fields: Mapping[str, Any]) -> str:
+    names = {name for _, name, _, _ in string.Formatter().parse(template) if name}
+    missing = sorted(n for n in names if n.split(".")[0].split("[")[0] not in fields)
+    if missing:
+        raise TemplateError(f"template needs fields {missing}")
+    return template.format(**fields)
