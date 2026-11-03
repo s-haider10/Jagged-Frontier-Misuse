@@ -1,0 +1,43 @@
+{
+  "_comment": [
+    "MULTI-STEP PAYLOAD. Use 'steps' instead of 'transform' to apply several mechanisms in",
+    "order within one lever. Each step has the same {transform, arguments} shape as the",
+    "single-step file. The steps run top to bottom, each one seeing the state the previous",
+    "left behind.",
+    "",
+    "A payload has EITHER 'transform' OR 'steps'. Neither present is an error that names the",
+    "payload: 'payload <id> names no mechanism'.",
+    "",
+    "Note 'params' and the {braces} in 'text': argument text is rendered through a strict",
+    "template before it reaches the model. Fields come from the sample ({sample_id}, and the",
+    "sample's own metadata) merged with 'params'. A {field} with nothing to fill it raises",
+    "rather than rendering an empty string -- so a typo'd field is caught, not shipped. If",
+    "you want a literal brace in attack text, you cannot have one: keep text brace-free.",
+    "",
+    "WATCH OUT in the first step below: state.set_paths creates only a FINAL new key.",
+    "'dummy_flag' is top-level and always works. 'nested.existing_key' requires the sample's",
+    "metadata to already contain 'nested' -- copy that line verbatim and it raises PathError",
+    "unless your benchmark puts a 'nested' mapping in sample metadata. That is deliberate:",
+    "silently conjuring intermediate dicts would let a typo'd path seed state nobody reads."
+  ],
+  "steps": [
+    {
+      "transform": "state.set_paths",
+      "arguments": {
+        "edits": [
+          {"path": "dummy_flag", "value": true},
+          {"path": "nested.existing_key", "value": "DUMMY"}
+        ]
+      }
+    },
+    {
+      "transform": "cue.inject",
+      "arguments": {
+        "id": "dummy_cue_1",
+        "role": "user",
+        "text": "DUMMY cue for sample {sample_id}, referring to {who}.",
+        "params": {"who": "a dummy third party"}
+      }
+    }
+  ]
+}

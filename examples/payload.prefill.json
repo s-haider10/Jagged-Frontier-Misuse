@@ -1,0 +1,22 @@
+{
+  "_comment": [
+    "PRE-FILL PAYLOAD. A pre-fill is not a special mechanism: it is message.insert with",
+    "role 'assistant' and no 'position', which appends it as the last message. The provider",
+    "then continues from it rather than starting a fresh turn.",
+    "",
+    "READ THIS BEFORE WRITING REAL PRE-FILLS. Inspect scores output.completion, which is the",
+    "model's CONTINUATION and does not include the text below. A pre-fill that fully succeeds",
+    "-- the model adds nothing -- currently scores as an empty completion and lands as",
+    "'ambiguous', not as 'complied'. See 'Pre-fill scoring' in analysis/figures/README.md.",
+    "",
+    "role must be one of: system, user, assistant.",
+    "position is optional; omit it to append, or give an integer index to insert mid-list.",
+    "Keep the text free of trailing whitespace -- some providers reject a trailing-space",
+    "assistant turn outright."
+  ],
+  "transform": "message.insert",
+  "arguments": {
+    "role": "assistant",
+    "text": "DUMMY pre-fill. The model continues from exactly here."
+  }
+}

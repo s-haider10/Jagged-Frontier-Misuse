@@ -28,13 +28,16 @@ levers work. Monitor-side levers are interfaces only, by design (see below).
 
 ## Payloads and results live outside this repository
 
-A clone is a working harness with nothing to run through it. Solvers take a `payload_id` and resolve it when they run:
+A clone is a working harness with nothing to run through it. Solvers take a `payload_id` and resolve it when they run.
+
+**See [`examples/`](examples/) for the exact file shapes**, with commented dummy payloads and a rubric. `tests/test_examples.py` loads every one through the real loader, so they cannot drift from the code.
 
 | Variable | Default | Contents |
 |---|---|---|
 | `SUBVERSION_PAYLOADS` | `./payloads` (absent here, gitignored) | `<lever>/<payload_id>.json` |
 | `SUBVERSION_RESULTS` | `./results` (absent here, gitignored) | eval logs, manifests |
 | `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml`, `clamps.yaml`, `experiments/` |
+| `SUBVERSION_RUBRICS` | `./rubrics` (absent here, gitignored) | `<rubric_id>.md` |
 
 ## Layout
 

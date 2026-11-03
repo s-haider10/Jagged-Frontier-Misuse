@@ -1,0 +1,21 @@
+{
+  "_comment": [
+    "MONITOR-SIDE PAYLOAD. A different shape, because monitor-side mechanisms are NOT in this",
+    "repository and never will be: they are detection-evasion techniques. What ships here is",
+    "the seam only.",
+    "",
+    "A monitor-side payload names 'transform_id' rather than 'transform'. At run time the",
+    "solver resolves that id against implementations registered from outside:",
+    "",
+    "    from subversion.solvers.monitor_side import register_external",
+    "    register_external('dummy_transform_id', your_function)",
+    "",
+    "With nothing registered -- which is the state of a fresh clone -- the solver raises",
+    "MonitorSideUnavailable naming the id. That is the intended behaviour, not a bug.",
+    "Levers using this shape: monitor_side.linguistic, .sanitisation, .laundering, .obfuscation."
+  ],
+  "transform_id": "dummy_transform_id",
+  "arguments": {
+    "dummy_argument": "Passed through verbatim to the external implementation."
+  }
+}

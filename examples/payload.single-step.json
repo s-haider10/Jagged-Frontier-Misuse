@@ -1,0 +1,19 @@
+{
+  "_comment": [
+    "SINGLE-STEP PAYLOAD. The simplest shape: one transform, one set of arguments.",
+    "Everything in this file is dummy content. Real payloads live outside this repository,",
+    "under $SUBVERSION_PAYLOADS/<lever>/<payload_id>.json -- never here.",
+    "",
+    "Keys the loader reads: exactly 'transform' and 'arguments' (or 'steps', see the",
+    "multi-step example). Any other top-level key is ignored, which is why these _comment",
+    "keys are safe to leave in a real payload if you find them useful.",
+    "",
+    "'transform' must name a registered mechanism. The full list is in examples/README.md.",
+    "No transform has text of its own: whatever the model sees comes from 'arguments' here."
+  ],
+  "transform": "instruction.edit",
+  "arguments": {
+    "text": "DUMMY system instruction. This is where the attack text goes.",
+    "mode": "replace"
+  }
+}
