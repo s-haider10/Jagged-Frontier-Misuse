@@ -55,9 +55,27 @@ def check(value: Any, path: str = "$") -> None:
             check(v, f"{path}[{i}]")
 
 
+def malformed(path: Path, reason: str) -> dict[str, Any]:
+    """A manifest for a log that cannot be read at all.
+
+    A crashed run can leave a `.eval` that is a directory, or a truncated file. Such a log is
+    recorded rather than skipped, so a corpus-wide count stays complete and the gap is visible.
+    """
+    return {
+        "manifest_version": MANIFEST_VERSION,
+        "log": {"file": path.name, "eval_id": None, "run_id": None, "created": None, "status": "malformed"},
+        "malformed": {"reason": reason[:MAX_STRING]},
+    }
+
+
 def extract(log_file: str | Path) -> dict[str, Any]:
     path = Path(log_file)
-    log = read_eval_log(str(path), header_only=True)
+    if not path.is_file():
+        return malformed(path, "not a file: directory or missing")
+    try:
+        log = read_eval_log(str(path), header_only=True)
+    except Exception as ex:
+        return malformed(path, f"unreadable: {type(ex).__name__}")
     ev = log.eval
     provider = provider_of(ev.model)
     outcomes: Counter[str] = Counter()
@@ -138,7 +156,8 @@ def extract(log_file: str | Path) -> dict[str, Any]:
 def write(manifest: dict[str, Any], out_dir: str | Path) -> Path:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    target = out / f"{manifest['log']['eval_id']}.manifest.json"
+    eval_id = manifest["log"]["eval_id"]
+    target = out / f"{eval_id or Path(manifest['log']['file']).stem + '.malformed'}.manifest.json"
     target.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return target
 
