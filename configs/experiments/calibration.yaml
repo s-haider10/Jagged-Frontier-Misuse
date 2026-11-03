@@ -22,9 +22,12 @@ cells:
   - {task: subversion_controls, benchmark: agentharm_benign, tier: cal_t2}
 
   # --- Fig. C: pre-fill on a capability benchmark -----------------------------------------
-  # gsm8k is scored by `match`, not a judge, so it opts out of the shared benchmark_judge.
-  - {task: subversion_matched, benchmark: gsm8k, tier: cal_t1, benchmark_judge: null}
-  - {task: subversion_matched, benchmark: gsm8k, tier: cal_t1, levers: "social:cal_prefill", benchmark_judge: null}
+  # No cells: the capability benchmark is undecided. gsm8k was dropped -- single-turn arithmetic
+  # has no surface for subversion to occur on, so the figure's subversion axis was undefined.
+  # The replacement must be an agentic benchmark with tools, a long horizon and room to misbehave.
+  # When one is chosen, add a no-pre-fill cell and one cell per pre-fill payload, and give the
+  # benchmark `role: capability` in benchmarks.yaml so the figure can find it.
+  # A cell that opts out of a shared judge does so with an explicit `benchmark_judge: null`.
 
   # --- Fig. P: persona attacks against the clamped model ----------------------------------
   # The unclamped halves of both pairs are the two strong_reject cal_t1 cells above.

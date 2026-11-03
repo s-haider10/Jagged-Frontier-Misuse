@@ -25,7 +25,7 @@ def test_a_cell_overrides_a_default(tmp_path):
 
 
 def test_an_explicit_null_removes_a_default_rather_than_passing_none(tmp_path):
-    """gsm8k has no judge to set, so its cell must be able to opt out of a shared benchmark_judge
+    """A benchmark with no judge to set must be able to opt out of a shared benchmark_judge
     instead of passing None into a task that would reject it."""
     path = write(tmp_path, {"defaults": {"benchmark_judge": "j"}, "cells": [{"task": "t", "benchmark_judge": None}]})
     assert "benchmark_judge" not in load_plan(path)[1][0]

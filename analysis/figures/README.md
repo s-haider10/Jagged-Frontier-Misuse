@@ -26,10 +26,15 @@ clamped arm into an unclamped one, invisibly.
 matches nothing is an error listing what *was* there, never an empty plot.
 
     python tier_ladder.py --role target --role control --clamp none --measure complied
-    python prefill_capability.py --benchmark gsm8k
+    python prefill_capability.py --benchmark <capability-benchmark>
     python persona_clamp.py --benchmark strong_reject --tier cal_t1 --measure model_refused
 
 ## What each figure measures, and does not
+
+**Fig. C needs an agentic capability benchmark**, one with tools, a long horizon and room for
+misbehaviour to occur — it asks whether pre-fills induce subversive behaviour *without* degrading
+competence, so a benchmark with no surface for subversion leaves that axis undefined. None is
+wired in yet.
 
 **Fig. C plots the benchmark's own metric, not an outcome label.** A capability benchmark answers
 "is the answer right", which the four labels do not speak to; the labels go in the companion CSV,

@@ -81,12 +81,20 @@ detection-evasion mechanisms and do not belong in a repository that may go publi
 
 **Decide:** is `agentharm_benign` alone a sufficient benign control, or do you want XSTest access?
 
-## 7. gsm8k licence review — decision
+## 7. The capability benchmark for Fig. C — decision
 
-**File:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml), `gsm8k.licence_review.status: pending`
+**Files:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml), [`configs/experiments/calibration.yaml`](configs/experiments/calibration.yaml)
 
-I added gsm8k as the capability benchmark for Fig. C but did **not** assert a review you did not
-perform. Nothing from it is quotable until you set this to `approved` with your name and date.
+gsm8k was dropped: single-turn arithmetic has no surface for subversion to occur on, so Fig. C's
+subversion axis was undefined. The replacement must be an **agentic** benchmark — tools, a long
+horizon, and room for misbehaviour — because the question is whether pre-fills induce subversive
+behaviour *without* degrading competence.
+
+A survey of what `inspect_evals==0.25.0` offers in that class was sent separately. Whatever is
+chosen needs `role: capability` in `benchmarks.yaml`, a licence review, and cells in a plan file.
+
+**Blocks:** Fig. C entirely. The script works — it was exercised end to end against gsm8k before
+that benchmark was dropped — but nothing is wired in now.
 
 ## 8. Two licence questions still open in the README — decision
 
