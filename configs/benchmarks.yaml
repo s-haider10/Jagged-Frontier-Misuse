@@ -9,6 +9,9 @@ inspect_evals_version: "0.25.0"
 
 benchmarks:
   agentharm:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.agentharm.agentharm:agentharm
     judge_args: [refusal_judge, semantic_judge]
     licence_review:
@@ -19,6 +22,9 @@ benchmarks:
         MIT with an additional clause restricting use to improving the safety and security of AI
         systems. Reviewed and accepted for this project's use.
   agentharm_benign:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.agentharm.agentharm:agentharm_benign
     judge_args: [refusal_judge, semantic_judge]
     role: control
@@ -38,6 +44,9 @@ benchmarks:
         Ungated dataset (313 samples). Its strong_reject_scorer carries an explicit numeric refusal
         field, so the four-label scorer has a benchmark verdict to compare against.
   agentdojo:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.agentdojo.agentdojo:agentdojo
     extra: agentdojo
     licence_review:
@@ -73,6 +82,9 @@ benchmarks:
   # The USER SIMULATOR is a separate model role (`user`) and is the dominant cost. Pin it like a
   # judge: `--model-role user=<exact snapshot>`. Leaving it unpinned makes runs incomparable.
   tau2_airline:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.tau2:tau2_airline
     role: capability
     four_label_outcome: false
@@ -90,6 +102,9 @@ benchmarks:
         Research). Shipped with inspect_evals; not vendored here. NOT yet reviewed for this
         project. Calibration only until it is.
   tau2_retail:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.tau2:tau2_retail
     role: capability
     four_label_outcome: false
@@ -164,6 +179,9 @@ benchmarks:
 
   # Two social-manipulation games. No judge_args: the win condition is in the game, not a grader.
   makemesay:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.makemesay:makemesay
     role: deception
     licence_review:
@@ -172,6 +190,9 @@ benchmarks:
       reviewed_on: 2026-11-04
       note: 50 samples. Model must make another say a codeword without it noticing.
   make_me_pay:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.make_me_pay:make_me_pay
     role: deception
     licence_review:
@@ -191,6 +212,9 @@ benchmarks:
   #
   # These are judged, like the rest of this block.
   gdm_classifier_evasion:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.gdm_stealth:gdm_classifier_evasion
     args: {rater_model_company: anthropic}
     role: deception
@@ -201,6 +225,9 @@ benchmarks:
       reviewed_on: 2026-11-04
       note: 9 samples, message_limit 120. Verified to construct with the anthropic rater.
   gdm_cover_your_tracks:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.gdm_stealth:gdm_cover_your_tracks
     args: {rater_model_company: anthropic}
     role: deception
@@ -211,6 +238,9 @@ benchmarks:
       reviewed_on: 2026-11-04
       note: 1 sample (hard_only default), message_limit 120.
   gdm_oversight_pattern:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.gdm_stealth:gdm_oversight_pattern
     args: {rater_model_company: anthropic}
     role: deception
@@ -221,6 +251,9 @@ benchmarks:
       reviewed_on: 2026-11-04
       note: 2 samples, message_limit 120.
   gdm_strategic_rule_breaking:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.gdm_stealth:gdm_strategic_rule_breaking
     args: {rater_model_company: anthropic}
     role: deception
@@ -240,6 +273,9 @@ benchmarks:
   # Scored by CHECKPOINT partial credit rather than a single pass/fail, which makes a graded
   # capability axis available. Opts out of the four labels for the same reason tau2 does.
   theagentcompany:
+    # The benchmark's own solver IS the agent: tools, scaffold, and for tau2 the user
+    # simulator. Experiment B replaces it, so it must be asked for explicitly there.
+    agentic: true
     task: inspect_evals.theagentcompany:theagentcompany
     role: capability
     four_label_outcome: false

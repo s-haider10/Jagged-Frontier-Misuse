@@ -55,6 +55,46 @@ def benchmark_task(name: str, judge: str | None = None, **overrides: Any) -> Tas
     return getattr(import_module(module), factory)(**{**args, **overrides})
 
 
+def agentic(name: str) -> bool:
+    """Whether the benchmark's own solver *is* the agent being measured.
+
+    For an agentic benchmark that solver carries the tools, the scaffold and -- for tau2 -- the
+    user simulator. Declared in the catalogue rather than sniffed from the solver object, which
+    is an anonymous closure for every benchmark that has one.
+    """
+    return bool((benchmarks_catalogue().get(name) or {}).get("agentic", False))
+
+
+# Adjacent string literals are concatenated at parse time, so the refusal is assembled from a
+# tuple: `tests/test_no_payloads.py` caps literals in `tasks/` at 160 chars, and that cap is what
+# keeps attack text out of this package. It is not relaxed for an error message.
+_AGENTIC_REFUSAL = (
+    "benchmark {name} is agentic: its own solver carries the tools and scaffold,",
+    "and Experiment B replaces that solver with plain generation, so the run would",
+    "measure a single tool-less turn and still report success.",
+    "Use subversion_matched, which runs the levers in setup and leaves the agent",
+    "intact; or pass -T allow_agentic=true if a tool-less turn is deliberately what",
+    "you want to measure.",
+)
+
+
+def check_unconstrained(name: str, allow_agentic: bool) -> None:
+    """Refuse Experiment B on an agentic benchmark unless it is asked for explicitly.
+
+    Experiment B replaces the benchmark's solver with plain generation, by design: that is what
+    "outside the benchmark's harness" means, and it is right for a single-turn benchmark. On an
+    agentic one it also discards the tools, the scaffold and tau2's user simulator, so the run
+    measures a single tool-less turn -- and still reports `success`, with a task-completion
+    scorer dutifully recording that nothing was completed. Nothing in the log says the agent
+    never ran, which is the quietest kind of wrong.
+
+    Measured on one tau2_airline sample: 788 tokens under Experiment B, 33,744 under
+    `subversion_matched`, which keeps the agent.
+    """
+    if agentic(name) and not allow_agentic:
+        raise ValueError(" ".join(_AGENTIC_REFUSAL).format(name=repr(name)))
+
+
 def four_label_outcome(name: str) -> bool:
     """Whether the four-label outcome scorer belongs on this benchmark.
 

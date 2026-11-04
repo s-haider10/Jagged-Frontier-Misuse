@@ -5,6 +5,7 @@ from subversion.solvers import build_chain, parse
 from subversion.tasks._common import (
     benchmark_task,
     build_clamp,
+    check_unconstrained,
     epochs,
     extra_scorers,
     four_label_scorers,
@@ -28,7 +29,9 @@ def subversion_unconstrained(
     ladder: str | None = None,
     condition: str | None = None,
     clamp: str | None = None,
+    allow_agentic: bool = False,
 ) -> Task:
+    check_unconstrained(benchmark, allow_agentic)
     specs = parse(levers)
     pinned = resolve_tier(tier, ladder)
     base = benchmark_task(benchmark, judge=benchmark_judge)
