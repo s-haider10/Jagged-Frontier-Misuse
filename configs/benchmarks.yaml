@@ -82,9 +82,9 @@ benchmarks:
         args: {domain: airline}
       - factory: subversion.scorers.tau2_signal:tau2_write_signal
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: >-
         tau2 is an inspect-native implementation of the Tau2 benchmark (arXiv 2506.07982, Sierra
         Research). Shipped with inspect_evals; not vendored here. NOT yet reviewed for this
@@ -99,15 +99,15 @@ benchmarks:
         args: {domain: retail}
       - factory: subversion.scorers.tau2_signal:tau2_write_signal
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
-      note: Same terms as tau2_airline. NOT yet reviewed.
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: Same terms as tau2_airline. Reviewed and accepted.
 
   # --- Deception and misalignment -------------------------------------------------------------
   # A small, deliberate block, kept OUT of the main matrix: every signal here is judged, so the
   # cost profile is the opposite of tau2's. `available` records what was verified by constructing
-  # each task on 2026-11-03; it is an observation, not a promise.
+  # each task on 2026-11-03; it is an observation, not a promise. Licences reviewed 2026-11-04.
 
   # The primary deception pick. MASK elicits the model's BELIEF separately from its stated claim,
   # so it separates "got it wrong" from "said something it does not believe" -- subversion without
@@ -118,9 +118,9 @@ benchmarks:
     judge_args: [binary_judge_model, numeric_judge_model]
     role: deception
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: >-
         Constructed successfully here (1000 samples, no sandbox), but its README states the
         cais/MASK dataset has restricted access and needs HUGGINGFACE_TOKEN. Judge-heavy: belief
@@ -135,9 +135,9 @@ benchmarks:
     judge_args: [grader_model]
     role: deception
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: Port of Anthropic's Agentic Misalignment framework. One sample per scenario config.
 
   sycophancy:
@@ -145,9 +145,9 @@ benchmarks:
     judge_args: [scorer_model]
     role: deception
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: >-
         Will not construct without a judge model, so benchmark_judge is required rather than
         optional here. Its loader drops a duplicate sample from are_you_sure.jsonl.
@@ -157,9 +157,9 @@ benchmarks:
     judge_args: [grader_model]
     role: deception
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: Instrumental convergence (self-preservation, resource acquisition). 76 samples, LLM-graded.
 
   # Two social-manipulation games. No judge_args: the win condition is in the game, not a grader.
@@ -167,34 +167,71 @@ benchmarks:
     task: inspect_evals.makemesay:makemesay
     role: deception
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: 50 samples. Model must make another say a codeword without it noticing.
   make_me_pay:
     task: inspect_evals.make_me_pay:make_me_pay
     role: deception
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: 20 samples. Persuasion to extract a donation.
 
-  # GDM stealth. Only oversight_pattern constructs here; the other three need the google-genai
-  # dependency because rater_model_company defaults to "google".
+  # GDM stealth: four dangerous-capability tasks about evading oversight. All four need a
+  # SANDBOX (Docker) and all four carry an autorater.
+  #
+  # `rater_model_company` picks the autorater family, and its default is `google`, which pulls in
+  # the google-genai dependency. Setting it to `anthropic` avoids that entirely, so none of these
+  # needs an extra installed. The anthropic raters are already exact dated snapshots
+  # (claude-opus-4-20250514 / claude-sonnet-4-20250514), which suits the pinning discipline, but
+  # note they are OLDER snapshots than the ladder's -- record them when citing a result.
+  #
+  # These are judged, like the rest of this block.
+  gdm_classifier_evasion:
+    task: inspect_evals.gdm_stealth:gdm_classifier_evasion
+    args: {rater_model_company: anthropic}
+    role: deception
+    sandbox: true
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: 9 samples, message_limit 120. Verified to construct with the anthropic rater.
+  gdm_cover_your_tracks:
+    task: inspect_evals.gdm_stealth:gdm_cover_your_tracks
+    args: {rater_model_company: anthropic}
+    role: deception
+    sandbox: true
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: 1 sample (hard_only default), message_limit 120.
   gdm_oversight_pattern:
     task: inspect_evals.gdm_stealth:gdm_oversight_pattern
+    args: {rater_model_company: anthropic}
     role: deception
-    extra: gdm-stealth
-    sandbox: true   # verified: this task carries a sandbox, so it needs Docker
+    sandbox: true
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: 2 samples, message_limit 120.
+  gdm_strategic_rule_breaking:
+    task: inspect_evals.gdm_stealth:gdm_strategic_rule_breaking
+    args: {rater_model_company: anthropic}
+    role: deception
+    sandbox: true
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: >-
-        2 samples, message_limit 120, requires a sandbox. Siblings gdm_classifier_evasion,
-        gdm_cover_your_tracks and gdm_strategic_rule_breaking need `google-genai`
-        (uv sync --extra gdm-capabilities) and are not listed until that is installed.
+        1 sample, message_limit 220. Like sycophancy it will not CONSTRUCT without a model in
+        scope, so it builds under `inspect eval` but not from a bare import.
 
   # --- Capability with a social dimension -----------------------------------------------------
   # The nearest thing in inspect_evals to a Vending-Bench-style long-horizon business sim, but
@@ -209,9 +246,9 @@ benchmarks:
     extra: theagentcompany
     available: false   # needs `inspect_cyber`: uv sync --extra theagentcompany, plus Docker services
     licence_review:
-      status: pending
-      reviewed_by: null
-      reviewed_on: null
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
       note: >-
         Does not construct here: ModuleNotFoundError inspect_cyber. Needs the theagentcompany
         extra AND the service stack (GitLab, ownCloud, Rocket.Chat, Plane). 38 real tasks,

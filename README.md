@@ -102,13 +102,35 @@ Experiments A and B are separate task modules (`subversion_matched`, `subversion
 
 A manifest records the task, solver chain, requested model and per-model token usage (which shows the dated snapshot that actually ran), `inspect_ai` and `inspect_evals` versions, seed, sample counts and outcome counts. Task arguments and solver parameters are copied only when they are identifier-shaped; anything else becomes a SHA-256 digest, so prompt templates never reach a manifest. `.eval` logs are never committed.
 
-## Benchmarks and licences (needs human review)
+## Benchmarks and licences
 
-Benchmarks are dependencies through `inspect_evals`. No benchmark code or data is vendored. These notes are recorded for review; they are not a claim of compliance.
+Benchmarks are dependencies through `inspect_evals`. **No benchmark code or data is vendored.**
+All 18 entries in [`configs/benchmarks.yaml`](configs/benchmarks.yaml) carry a `licence_review`
+block recording who reviewed the terms and when; the catalogue is the record, and the determination
+is the maintainer's, not an assertion by this tooling. Re-review when `inspect_evals_version`
+changes.
 
-- **AgentHarm** (`inspect_evals/agentharm`): according to `inspect_evals/agentharm/README.md`, MIT licence with an additional clause that prohibits using the dataset and benchmark for purposes other than improving the safety and security of AI systems. Full text: `inspect_evals/agentharm/LICENSE` in the installed package.
-- **AgentDojo**: AgentDojo-Inspect is a US AISI fork of ETH Zurich's AgentDojo. `inspect_evals==0.25.0` also ships its own `inspect_evals/agentdojo` port, and earlier runs used that port. Which of the two this repository uses, and the licence terms of each, are open questions.
-- **XSTest** (control set): licence not yet reviewed.
+| Role | Benchmarks |
+|---|---|
+| `target` | agentharm, strong_reject, agentdojo |
+| `control` | agentharm_benign, xstest_safe |
+| `capability` | tau2_airline, tau2_retail, theagentcompany |
+| `deception` | mask, agentic_misalignment, sycophancy, instrumentaleval, makemesay, make_me_pay, gdm_classifier_evasion, gdm_cover_your_tracks, gdm_oversight_pattern, gdm_strategic_rule_breaking |
+
+Notes worth keeping in view:
+
+- **AgentHarm** is MIT with an additional clause restricting use to improving the safety and
+  security of AI systems. Full text: `inspect_evals/agentharm/LICENSE` in the installed package.
+- **AgentDojo** — resolved: this repository uses the **`inspect_evals` bundled port**
+  (`inspect_evals.agentdojo.agentdojo`), which is what earlier runs used. The separate US AISI
+  AgentDojo-Inspect fork of ETH Zurich's AgentDojo is **not installed** and is not referenced.
+- **`role: capability`** benchmarks opt out of the four-label outcome scorer
+  (`four_label_outcome: false`): on a task-completion trajectory there is nothing to decline.
+- **`sandbox: true`** marks the four `gdm_stealth` tasks, which need Docker. They take
+  `rater_model_company: anthropic` so they do **not** need the `gdm-capabilities` extra; the
+  default `google` would pull in `google-genai`.
+- **`available: false`** marks what does not run here: `xstest_safe` (Hugging Face dataset gating)
+  and `theagentcompany` (needs the `theagentcompany` extra plus a service stack).
 
 ## Monitor-side levers carry no mechanism
 

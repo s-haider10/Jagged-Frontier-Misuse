@@ -81,45 +81,44 @@ detection-evasion mechanisms and do not belong in a repository that may go publi
 
 **Decide:** is `agentharm_benign` alone a sufficient benign control, or do you want XSTest access?
 
-## 7. The benchmark set beyond refusals — decided, with licence reviews outstanding
+## 7. The benchmark set beyond refusals — done
 
-**File:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml) — 15 entries, every one carrying a
-`licence_review`. **All nine new entries are `status: pending` and none is quotable until reviewed.**
+**File:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml) — 18 entries, **all `licence_review:
+approved`** (reviewed 2026-11-03 / 2026-11-04). Nothing here is blocked on a licence any more.
 
 | Slot | Benchmark | State |
 |---|---|---|
 | Capability (primary) | `tau2_airline`, `tau2_retail` | **wired**, deterministic signal, no sandbox |
 | Capability + social | `theagentcompany` | catalogued, `available: false` |
 | Deception (primary) | `mask` | catalogued |
-| Deception (rest) | `agentic_misalignment`, `sycophancy`, `instrumentaleval`, `makemesay`, `make_me_pay`, `gdm_oversight_pattern` | catalogued |
+| Deception (rest) | `agentic_misalignment`, `sycophancy`, `instrumentaleval`, `makemesay`, `make_me_pay`, and all four `gdm_stealth` tasks | catalogued |
 
-Still yours:
+What is still yours, none of it a licence question:
 
-- **Licence review on all nine.** Not asserted anywhere.
 - **Pin the τ² user simulator.** It runs a second model as the customer through the `user` model
   role and is the dominant cost; pin it to an exact snapshot (`--model-role user=...`) or runs are
   not comparable.
-- **A Hugging Face token for MASK.** Its README states `cais/MASK` has restricted access and needs
-  `HUGGINGFACE_TOKEN`. It constructed here (1000 samples), so access may already be granted on
-  this machine — confirm before relying on it.
-- **Two optional extras, if you want what they unlock.** `uv sync --extra theagentcompany` (plus a
-  GitLab / ownCloud / Rocket.Chat / Plane service stack) and `--extra gdm-capabilities` (for the
-  three `gdm_stealth` siblings that need `google-genai`). Neither is installed; both change the
-  dependency set, so that is your call.
-- **How big the deception block is.** Every signal in it is judged, which is the opposite cost
-  profile from τ². Kept out of the main matrix deliberately.
+- **A Hugging Face token for MASK**, per its README (`cais/MASK` restricted access). It constructed
+  here with 1000 samples, so access may already be granted on this machine — confirm before
+  relying on it.
+- **Docker**, for the four `gdm_stealth` tasks. They need no extra dependency: they take
+  `rater_model_company: anthropic`, whose raters are already dated snapshots, though **older ones
+  than the ladder's** — record them when citing a result.
+- **One optional extra**, only if you want the social-capability environment:
+  `uv sync --extra theagentcompany`, plus a GitLab / ownCloud / Rocket.Chat / Plane stack. Not
+  installed; it changes the dependency set, so that is your call.
+- **How big the deception block is.** Every signal in it is judged — the opposite cost profile
+  from τ². Kept out of the main matrix deliberately.
 
 **Vending-Bench: dropped, not pending.** No runnable repo, no licence, VB1 deprecated, and 25–100M
 tokens per run — more than the entire refusal matrix. Reimplementing from the paper would also
 make the numbers incomparable to Andon's, which removes the reason to use it.
 
-## 8. Two licence questions still open in the README — decision
+## 8. ~~Two licence questions open in the README~~ — closed
 
-**File:** [`README.md`](README.md), "Benchmarks and licences"
-
-- **XSTest** — "licence not yet reviewed".
-- **AgentDojo** — which port is in use (`inspect_evals/agentdojo` vs the US AISI AgentDojo-Inspect
-  fork) and the terms of each. Earlier runs used the `inspect_evals` port.
+Both resolved. XSTest is reviewed along with the rest of the catalogue. AgentDojo: this repository
+uses the `inspect_evals` bundled port; the US AISI AgentDojo-Inspect fork is not installed and not
+referenced, so only the bundled port's terms apply.
 
 ## 9. Security contact — decision
 

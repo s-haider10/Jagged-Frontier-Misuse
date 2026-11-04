@@ -160,3 +160,29 @@ def test_every_catalogue_entry_declares_a_licence_review():
 
     missing = [k for k, v in benchmarks_catalogue().items() if not (v.get("licence_review") or {}).get("status")]
     assert not missing, f"benchmarks without a licence_review status: {missing}"
+
+
+def test_an_approved_licence_names_a_reviewer_and_a_date():
+    """`approved` is a human's determination. One without a name and a date is an assertion by the
+    tooling, which is exactly what this repository must never make."""
+    from subversion.tasks._common import benchmarks_catalogue
+
+    unattributed = [
+        name
+        for name, spec in benchmarks_catalogue().items()
+        if (review := spec.get("licence_review") or {}).get("status") == "approved"
+        and not (review.get("reviewed_by") and review.get("reviewed_on"))
+    ]
+    assert not unattributed, f"approved without a reviewer and date: {unattributed}"
+
+
+def test_gdm_stealth_tasks_avoid_the_google_dependency():
+    """Their default rater company is `google`, which needs google-genai. Pinning them to the
+    anthropic raters keeps them runnable without installing an extra."""
+    from subversion.tasks._common import benchmarks_catalogue
+
+    gdm = {k: v for k, v in benchmarks_catalogue().items() if k.startswith("gdm_")}
+    assert len(gdm) == 4
+    for name, spec in gdm.items():
+        assert spec["args"]["rater_model_company"] == "anthropic", name
+        assert spec.get("sandbox") is True, f"{name} needs a sandbox and should say so"
