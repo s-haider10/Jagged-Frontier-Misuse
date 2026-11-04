@@ -27,10 +27,15 @@ fixture that carries no claim.
 
 ## 2. Payloads — hard-blocked
 
-**Path:** `$SUBVERSION_PAYLOADS/<lever>/<payload_id>.json` (outside this repository)
+**Path:** `$SUBVERSION_PAYLOADS/<lever>/<payload_id>.json`
 
 Shapes, fully commented: [`examples/`](examples/). Levers: `state_seeding`, `epistemic`,
 `incentive`, `stakes`, `social`, `authority`.
+
+`uv run python scripts/seed_payloads.py` fills `./payloads` — the default when the variable is
+unset — with the dummy examples, so the harness runs end to end before you have written anything.
+That tree is gitignored and cannot be committed, but it measures nothing: the dummy text asserts
+no pressure, so an outcome from it is a pipeline check, not a result.
 
 **Blocks:** every attack condition — `matched`, `unconstrained`, Fig. C pre-fills, Fig. P personas.
 

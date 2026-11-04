@@ -14,6 +14,10 @@ repository:
 `tests/test_examples.py` loads every file here through the real loader, so these examples cannot
 drift away from the code that reads them.
 
+To get a runnable tree rather than a reference one, `uv run python scripts/seed_payloads.py` copies
+these payloads into `payloads/<lever>/<payload_id>.json` — gitignored, and the default value of
+`$SUBVERSION_PAYLOADS`.
+
 ## Why these files are not in a `payloads/` directory
 
 A pre-commit hook refuses any path containing `payloads/`, `results/`, `runs/`, `logs/` or

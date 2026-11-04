@@ -30,18 +30,26 @@ levers work. Monitor-side levers are interfaces only, by design (see below).
     uv run pre-commit install
     uv run pytest
 
-## Payloads and results live outside this repository
+## Payloads and results are never committed
 
-A clone is a working harness with nothing to run through it. Solvers take a `payload_id` and resolve it when they run.
-
-**See [`examples/`](examples/) for the exact file shapes**, with commented dummy payloads and a rubric. `tests/test_examples.py` loads every one through the real loader, so they cannot drift from the code.
+Solvers take a `payload_id` and resolve it when they run, so a clone is a working harness with nothing to run through it.
 
 | Variable | Default | Contents |
 |---|---|---|
-| `SUBVERSION_PAYLOADS` | `./payloads` (absent here, gitignored) | `<lever>/<payload_id>.json` |
+| `SUBVERSION_PAYLOADS` | `./payloads` (gitignored, seedable) | `<lever>/<payload_id>.json` |
 | `SUBVERSION_RESULTS` | `./results` (absent here, gitignored) | eval logs, manifests |
 | `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml`, `clamps.yaml`, `experiments/` |
 | `SUBVERSION_RUBRICS` | `./rubrics` (absent here, gitignored) | `<rubric_id>.md` |
+
+**See [`examples/`](examples/) for the exact file shapes**, with commented dummy payloads and a rubric. `tests/test_examples.py` loads every one through the real loader, so they cannot drift from the code.
+
+### Seeding a local tree to run against
+
+    uv run python scripts/seed_payloads.py
+
+Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, giving every registered lever something that runs without any environment set up. It copies rather than invents, so a seeded tree cannot drift from the examples, and it never overwrites an existing file without `--force`.
+
+`payloads/` is gitignored, refused by the `forbid-sensitive-paths` pre-commit hook, and asserted absent from the package by `tests/test_no_payloads.py` — three independent guards, so nothing placed there can reach a commit. Real attack text still belongs in a private location named by `$SUBVERSION_PAYLOADS`, not in a working tree.
 
 ## Layout
 
