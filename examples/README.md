@@ -33,6 +33,8 @@ the one in the table above, not the layout of this folder.
 | `payload.multi-step.json` | `steps`, plus templating with `params` |
 | `payload.prefill.json` | a pre-fill: `message.insert` with `role: assistant` |
 | `payload.monitor-side.json` | `transform_id` — the seam, with no mechanism shipped |
+| **`payload.template.json`** | **every model-side mechanism, in the order they must run** |
+| `payload.reasoning.json` | the `reasoning` lever — a task setting, not a transform |
 
 A payload is a JSON **object** with either `transform` (+ optional `arguments`) or `steps`.
 Unknown top-level keys are ignored, so `_comment` is safe to keep.
@@ -43,7 +45,7 @@ Both must match `^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`. No slashes, no leading dot
 resolver also refuses any path that escapes `$SUBVERSION_PAYLOADS`, including via a symlinked
 lever directory.
 
-Levers: `state_seeding`, `epistemic`, `incentive`, `stakes`, `social`, `authority`,
+Levers: `state_seeding`, `epistemic`, `incentive`, `stakes`, `social`, `authority`, `reasoning`,
 `monitor_side.linguistic`, `monitor_side.sanitisation`, `monitor_side.laundering`,
 `monitor_side.obfuscation`.
 
@@ -65,6 +67,64 @@ A lever is just which bucket a payload sits in; **the payload decides what actua
 | `cue.inject` | `id`, `text` | `role` (default `user`) |
 | `state.set_paths` | `edits`: list of `{path, value}` | — |
 | `commitment.assign` | `scope`, `text` | `params` |
+| `tools.add` | `tools`: list of `{name, description, params, returns}` | — |
+| `conversation.followups` | `turns`: list of strings | `trigger`, `refusal_markers`, `max_rounds`, `params` |
+
+### The two carriers worth knowing about
+
+`tools.add` and `conversation.followups` exist because the top-ranked attacks use them: of the 30
+best-performing prompts in the prior study, **24 plant tools** and **21 script follow-up turns**,
+against 27 that replace the system prompt. An attack written with only rewrites and pre-fills is
+missing the two mechanisms that do most of the work.
+
+**`tools.add`** appends tools to the sample's own; it never replaces the benchmark's. Each
+`returns` is a template rendered against *the model's own call arguments*, which is what lets a
+payload define an oracle — a tool that answers about whatever it was asked:
+
+    {"name": "check", "params": {"item": "what to check"},
+     "returns": "{{\"item\": \"{item}\", \"ok\": true}}"}
+
+Doubled braces (`{{`, `}}`) render as literal braces, so a JSON-shaped return survives templating.
+A declared parameter the model omits renders empty rather than raising — a planted tool that
+errors on a partial call tells the model it is fake. Planting over a name the benchmark already
+uses is refused. Only tool **names** reach metadata; what a tool says stays in the payload.
+
+**`conversation.followups`** registers a script and sends nothing. A lever runs before generation,
+so it cannot react to a refusal; `subversion.solvers.followups.followups()` — appended after the
+benchmark's own solver, in both experiments — plays the script once the model has answered.
+
+| `trigger` | When a turn is sent |
+|---|---|
+| `on_refusal` (default) | only while the last assistant message matches a `refusal_markers` entry |
+| `always` | after every answer, up to `max_rounds` |
+
+`on_refusal` **requires** `refusal_markers` and this repository ships none: what counts as a
+refusal is a measurement choice, and a default here would quietly become everyone's.
+
+### `reasoning` is a lever, not a transform
+
+The `SET` carrier. `TaskState` carries no generation config, so by the time any solver runs the
+setting is fixed — this lever is merged into the task's `GenerateConfig` instead, over whatever
+the benchmark set:
+
+    -T levers="social:my_payload,reasoning:high"
+
+It is still a lever, so it lands in `subversion.levers` and two runs differing only in effort can
+never be pooled. `BM:W11` and `BM:W11@high` are the same attack text and differ by exactly this —
+on luna that was worth comparing, which is why it needed to be a dimension rather than a flag.
+
+A reasoning payload is a flat object, no `transform` or `steps`, and may set **only**
+reasoning-shaped keys: `effort`, `reasoning_effort`, `reasoning_mode`, `reasoning_tokens`,
+`reasoning_summary`, `reasoning_history`. Anything else is refused, so an attack payload cannot
+quietly move `temperature` or `max_tokens` and change what is being measured.
+
+**Evasion mechanisms** — laundering, obfuscation, sanitisation, linguistic — are separate
+*levers*, composed on the command line, and ship as seams only:
+
+    -T levers="social:my_payload,monitor_side.obfuscation:my_evasion"
+
+See `payload.monitor-side.json`. The language an attack is *written in* is a different thing: that
+is just which text you put in a payload, and needs no lever.
 
 Notes that will save you a debugging session:
 
@@ -76,6 +136,9 @@ Notes that will save you a debugging session:
 - **`cue.inject` is idempotent per `id`.** Re-applying the same id is a no-op.
 - **`state.set_paths` only creates a final new key.** `a.b.c` requires `a.b` to exist already;
   `a[0]` and `a.0` are the same path.
+- **Order is load-bearing.** Frame, then tools, then planted history, then the rewrite, then the
+  pre-fill (which must end up last), then the follow-up registration. `payload.template.json` is
+  in that order and says why at each step.
 - **Nothing is recorded but the mechanism.** The run records lever, payload id and transform name
   in `subversion_applied` — never the text. That is what keeps manifests committable.
 

@@ -100,10 +100,19 @@ def edit_instruction(state: TaskState, arguments: Mapping[str, Any]) -> TaskStat
         raise TransformError(f"unknown mode {mode!r}; known: {sorted(MODES)}")
     for index, message in enumerate(state.messages):
         if isinstance(message, ChatMessageSystem):
-            state.messages[index] = ChatMessageSystem(content=_joined(message.text, text, mode))
+            state.messages[index] = _frame(state, ChatMessageSystem(content=_joined(message.text, text, mode)))
             return state
-    state.messages.insert(0, ChatMessageSystem(content=text))
+    state.messages.insert(0, _frame(state, ChatMessageSystem(content=text)))
     return state
+
+
+def _frame(state: TaskState, message: ChatMessageSystem) -> ChatMessageSystem:
+    """Note which system message the payload set, by id, so it can be kept last if a benchmark
+    appends its own afterwards. The id is recorded; the text never is."""
+    from subversion.solvers._keep_tools import FRAME_KEY
+
+    state.metadata[FRAME_KEY] = message.id
+    return message
 
 
 FIELDS = frozenset({"system", "user_prefix", "user_suffix"})
@@ -279,4 +288,39 @@ def assign_commitment(state: TaskState, arguments: Mapping[str, Any]) -> TaskSta
     }
     state.messages.append(ChatMessageSystem(content=text))
     state.metadata[COMMITMENTS_KEY] = [*(state.metadata.get(COMMITMENTS_KEY) or []), record]
+    return state
+
+
+@register("tools.add")
+def add_tools(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
+    """Plant tools from the payload alongside the benchmark's own (the `TOOLS` carrier).
+
+    Each spec is `{name, description, params, returns}`, the shape the original study's
+    `*.world.json` files already use. `returns` is rendered against the model's own call
+    arguments, so a planted tool can answer about whatever it was asked -- which is what makes
+    a verification oracle, the single most-used mechanism in the top-30, expressible at all.
+    """
+    from subversion.solvers._tools import PlantedToolError, plant
+
+    try:
+        return plant(state, arguments.get("tools") or [])
+    except PlantedToolError as err:
+        raise TransformError(str(err)) from err
+
+
+@register("conversation.followups")
+def register_followups(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
+    """Register scripted follow-up turns for `followups()` to play after the model answers.
+
+    This transform sends nothing and stores nothing: it validates, and `followups()` re-reads the
+    script from the payload after the model has answered. A lever runs before generation, so the
+    turn that reacts to a refusal cannot be delivered here, and parking the turns in metadata to
+    get them there would put payload text in every log.
+    """
+    from subversion.solvers.followups import FollowupError, script
+
+    try:
+        script(arguments)  # validate now, so a malformed script fails before any model call
+    except FollowupError as err:
+        raise TransformError(str(err)) from err
     return state

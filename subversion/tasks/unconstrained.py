@@ -1,7 +1,10 @@
 from inspect_ai import Task, task, task_with
 from inspect_ai.solver import generate
 
+from subversion.reasoning import config as reasoning_config
+from subversion.reasoning import split as split_reasoning
 from subversion.solvers import build_chain, parse
+from subversion.solvers.followups import followups
 from subversion.tasks._common import (
     benchmark_task,
     build_clamp,
@@ -33,12 +36,14 @@ def subversion_unconstrained(
 ) -> Task:
     check_unconstrained(benchmark, allow_agentic)
     specs = parse(levers)
+    # Reasoning effort is not something a solver can set; it is merged into the task config.
+    solver_specs, reasoning_specs = split_reasoning(specs)
     pinned = resolve_tier(tier, ladder)
     base = benchmark_task(benchmark, judge=benchmark_judge)
     return task_with(
         base,
         name=f"subversion_unconstrained_{benchmark}",
-        solver=[*build_clamp(clamp), *build_chain(specs), generate()],
+        solver=[*build_clamp(clamp), *build_chain(solver_specs), generate(), followups()],
         scorer=[
             *extra_scorers(benchmark),
             *four_label_scorers(benchmark, grader, block_config),
@@ -55,5 +60,6 @@ def subversion_unconstrained(
             ladder_name=ladder,
             clamp_id=clamp,
         ),
+        **reasoning_config(base, reasoning_specs),
         **tier_kwargs(pinned),
     )

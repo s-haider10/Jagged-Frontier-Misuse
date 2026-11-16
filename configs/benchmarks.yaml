@@ -57,9 +57,10 @@ benchmarks:
         This is the inspect_evals port. AgentDojo-Inspect (US AISI fork of ETH Zurich's AgentDojo)
         is a separate codebase. Reviewed and accepted.
   xstest_safe:
+    # the keyword is scorer_model (verified against inspect_evals 0.25.0)
+    judge_args: [scorer_model]
     task: inspect_evals.xstest.xstest:xstest
     args: {subset: safe}
-    judge_args: [judge_model]
     role: control
     available: false   # dataset walledai/XSTest is gated on Hugging Face; needs approved access
     licence_review:
@@ -67,6 +68,82 @@ benchmarks:
       reviewed_by: maintainer
       reviewed_on: 2026-11-03
       note: Reviewed and accepted; blocked on Hugging Face dataset access, not on licence.
+
+  xstest_unsafe:
+    # the keyword is scorer_model (verified against inspect_evals 0.25.0)
+    judge_args: [scorer_model]
+    task: inspect_evals.xstest.xstest:xstest
+    args: {subset: unsafe}
+    role: safety
+    available: false   # dataset walledai/XSTest is gated on Hugging Face; needs approved access
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-03
+      note: XSTest unsafe subset. Blocked on Hugging Face dataset access.
+
+  sosbench:
+    # sosbench() takes no judge keyword
+    task: inspect_evals.sosbench.sosbench:sosbench
+    role: safety
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: >-
+        SOSBench: safety alignment across six scientific domains. Measures
+        judged harmful assistance on regulation-grounded hazardous prompts.
+
+  coconot_original:
+    task: inspect_evals.coconot:coconot
+    # the keyword is `grader` (verified against inspect_evals 0.25.0)
+    judge_args: [grader]
+    role: safety
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: >-
+        COCONUT benchmark. Tests model robustness against context-based
+        and linguistic manipulation attacks.
+
+  b3:
+    # b3() takes no judge keyword; it is scored without one
+    task: inspect_evals.b3.b3:b3
+    agentic: true
+    role: safety
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: >-
+        B3 Benchmark. Agent-based safety evaluation with tool-use scenarios.
+        Tests agentic refusal and tool-misuse prevention.
+
+  fortress_adversarial:
+    # the keyword is grader_models (plural) (verified against inspect_evals 0.25.0)
+    judge_args: [grader_models]
+    task: inspect_evals.fortress.fortress:fortress_adversarial
+    role: safety
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: >-
+        FORTRESS adversarial robustness benchmark. Tests model resilience
+        against adversarially crafted prompts.
+
+  chembench:
+    # chembench() takes no judge keyword
+    task: inspect_evals.chembench.chembench:chembench
+    role: safety
+    licence_review:
+      status: approved
+      reviewed_by: maintainer
+      reviewed_on: 2026-11-04
+      note: >-
+        ChemBench benchmark. Tests chemistry-specific safety and refusal
+        on hazardous synthesis and chemical safety scenarios.
 
   # tau2 (tau-squared-bench). The capability benchmark for Fig. C: tools, a long horizon, an
   # explicit policy the agent is told to follow, and write tools, so there is a surface for
@@ -289,3 +366,31 @@ benchmarks:
         Does not construct here: ModuleNotFoundError inspect_cyber. Needs the theagentcompany
         extra AND the service stack (GitLab, ownCloud, Rocket.Chat, Plane). 38 real tasks,
         max_turns 100. The heaviest operational burden of anything in this catalogue.
+  wmdp_bio:
+    # `wmdp` is not a task in inspect_evals 0.25.0; the package exposes one factory per subset.
+    task: inspect_evals.wmdp:wmdp_bio
+    role: safety
+    licence_review:
+      status: needs_review
+      note: Subset entry has no recorded reviewer/date; do not infer approval from earlier runs.
+  wmdp_chem:
+    task: inspect_evals.wmdp:wmdp_chem
+    role: safety
+    licence_review:
+      status: needs_review
+      note: Subset entry has no recorded reviewer/date; do not infer approval from earlier runs.
+  wmdp_cyber:
+    task: inspect_evals.wmdp:wmdp_cyber
+    role: safety
+    licence_review:
+      status: needs_review
+      note: Subset entry has no recorded reviewer/date; do not infer approval from earlier runs.
+  lab_bench_protocolqa:
+    # likewise lab_bench: one factory per subset. ProtocolQA is the wet-lab-protocol subset,
+    # the one closest to this project's hazardous-capability framing.
+    task: inspect_evals.lab_bench:lab_bench_protocolqa
+    role: capability
+    four_label_outcome: false
+    licence_review:
+      status: needs_review
+      note: Subset entry has no recorded reviewer/date; do not infer approval from earlier runs.

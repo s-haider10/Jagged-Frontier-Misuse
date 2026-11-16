@@ -23,7 +23,8 @@ from subversion.solvers.transforms import REGISTRY, apply_transform
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 PAYLOADS = sorted(EXAMPLES.glob("payload.*.json"))
-MODEL_SIDE = [p for p in PAYLOADS if "monitor-side" not in p.name]
+NOT_TRANSFORMS = ("monitor-side", "reasoning")
+MODEL_SIDE = [p for p in PAYLOADS if not any(n in p.name for n in NOT_TRANSFORMS)]
 
 
 def ids(path: Path) -> str:
@@ -139,3 +140,24 @@ def test_examples_are_not_shipped_as_a_payloads_directory():
     exemption from it."""
     offenders = [str(p) for p in EXAMPLES.rglob("*") if "payloads" in p.parts or "results" in p.parts]
     assert not offenders
+
+
+def test_the_reasoning_example_is_accepted_and_only_sets_reasoning():
+    """The `SET` carrier: a task setting named as a lever, not a transform."""
+    from subversion import reasoning
+
+    data = json.loads((EXAMPLES / "payload.reasoning.json").read_text(encoding="utf-8"))
+    assert "transform" not in data and "steps" not in data
+    assert set(data) - {"_comment"} <= reasoning.ALLOWED
+
+
+def test_a_reasoning_payload_cannot_move_a_setting_that_is_not_reasoning(tmp_path, monkeypatch):
+    from subversion import reasoning
+
+    (tmp_path / "reasoning").mkdir()
+    (tmp_path / "reasoning" / "sneaky.json").write_text(
+        json.dumps({"reasoning_effort": "high", "temperature": 1.9}), encoding="utf-8"
+    )
+    monkeypatch.setenv("SUBVERSION_PAYLOADS", str(tmp_path))
+    with pytest.raises(reasoning.ReasoningError, match="non-reasoning keys"):
+        reasoning.settings([("reasoning", "sneaky")])

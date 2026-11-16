@@ -26,6 +26,11 @@ dev = [
 ]
 
 [project.entry-points.inspect_ai]
+# Registering the store hook here is what makes EVERY Inspect entry point
+# DB-integrated -- `inspect eval` on the command line as much as `eval_set()` in a
+# script. The hook is inert unless SUBVERSION_STORE is set, so declaring it cannot
+# change how an eval behaves for anyone who does not want the store.
+subversion_store = "subversion.store.hooks"
 subversion = "subversion._registry"
 
 [tool.hatch.build.targets.wheel]

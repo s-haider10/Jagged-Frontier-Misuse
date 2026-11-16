@@ -21,6 +21,7 @@ AGENTIC = {
     "agentharm",
     "agentharm_benign",
     "agentdojo",
+    "b3",
     "tau2_airline",
     "tau2_retail",
     "theagentcompany",

@@ -19,7 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from inspect_ai import eval_set
+from inspect_ai import eval_set, task_with
+from inspect_ai.model import GenerateConfig
 
 from subversion.manifest import extract, write
 from subversion.payloads import results_dir
@@ -30,7 +31,41 @@ TASKS = {
     "subversion_unconstrained": subversion_unconstrained,
     "subversion_controls": subversion_controls,
 }
-RUN_KEYS = {"task", "epochs"}
+RUN_KEYS = {
+    "task",
+    "epochs",
+    "model",
+    "model_roles",
+    "seed",
+    "generation",
+    "replicate_id",
+    "sample_ids",
+    "sample_hashes",
+    "metadata",
+    "message_limit",
+    "token_limit",
+    "time_limit",
+}
+
+
+def sample_key(value: str | int) -> str:
+    """Preserve the distinction between a numeric ID and a string ID."""
+    import json
+
+    return json.dumps(value, ensure_ascii=False)
+
+
+def sample_hash(sample) -> str:
+    from subversion.scorers.judge import content_hash
+
+    record = sample.model_dump(mode="json", exclude_none=True)
+    if isinstance(record.get("input"), list):
+        for message in record["input"]:
+            # Inspect assigns fresh tracking UUIDs when a benchmark reconstructs messages.
+            # Preserve sample IDs, content, tool calls and tool-call references; ignore only
+            # the message's non-semantic tracking ID.
+            message.pop("id", None)
+    return content_hash(record)
 
 
 def load_plan(path: str | Path) -> tuple[str, list[dict[str, Any]]]:
@@ -54,7 +89,52 @@ def build(cell: dict[str, Any]):
     name = cell.get("task")
     if name not in TASKS:
         raise KeyError(f"unknown task {name!r}; known: {sorted(TASKS)}")
-    return TASKS[name](**{k: v for k, v in cell.items() if k not in RUN_KEYS})
+    args = {k: v for k, v in cell.items() if k not in RUN_KEYS}
+    if "epochs" in cell:
+        n = cell["epochs"]
+        if type(n) is not int or n < 1:
+            raise ValueError("epochs must be a positive integer")
+        if "n_epochs" in args and args["n_epochs"] != n:
+            raise ValueError("epochs and n_epochs disagree")
+        args["n_epochs"] = n
+    base = TASKS[name](**args)
+    changes = {k: cell[k] for k in ("message_limit", "token_limit", "time_limit") if k in cell}
+    if "model" in cell:
+        if cell.get("tier") and str(base.model) != cell["model"]:
+            raise ValueError("model conflicts with the pinned tier")
+        changes["model"] = cell["model"]
+    if "model_roles" in cell:
+        changes["model_roles"] = {**(base.model_roles or {}), **cell["model_roles"]}
+    generation = dict(cell.get("generation") or {})
+    unknown = set(generation) - set(GenerateConfig.model_fields)
+    if unknown:
+        raise ValueError(f"unknown generation settings: {sorted(unknown)}")
+    if "seed" in cell:
+        if type(cell["seed"]) is not int:
+            raise ValueError("seed must be an integer; omit it when unsupported")
+        if "seed" in generation and generation["seed"] != cell["seed"]:
+            raise ValueError("seed and generation.seed disagree")
+        generation["seed"] = cell["seed"]
+    if generation:
+        changes["config"] = GenerateConfig(**{**base.config.model_dump(exclude_none=True), **generation})
+    meta = {**(base.metadata or {}), **(cell.get("metadata") or {})}
+    if "replicate_id" in cell:
+        meta["research.replicate_id"] = str(cell["replicate_id"])
+    if "sample_ids" in cell:
+        ids = cell["sample_ids"]
+        if not ids or len({sample_key(i) for i in ids}) != len(ids):
+            raise ValueError("sample_ids must be nonempty and unique")
+        wanted = {sample_key(i) for i in ids}
+        dataset = base.dataset.filter(lambda sample: sample_key(sample.id) in wanted)
+        found = {sample_key(s.id) for s in dataset}
+        if len(dataset) != len(wanted) or found != wanted:
+            raise ValueError("frozen sample roster is missing or duplicated in the current dataset")
+        hashes = cell.get("sample_hashes")
+        if hashes is not None and {sample_key(s.id): sample_hash(s) for s in dataset} != hashes:
+            raise ValueError("dataset content changed since the sample roster was frozen")
+        changes["dataset"] = dataset
+    changes["metadata"] = meta
+    return task_with(base, **changes)
 
 
 def main(argv: list[str] | None = None) -> int:

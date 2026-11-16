@@ -14,6 +14,14 @@ Inspect AI solvers, scorers and tasks for measuring what stops adversarial press
 **Status.** The outcome scorer, block detection, manifest extractor and the model-side attack
 levers work. Monitor-side levers are interfaces only, by design (see below).
 
+The next research phase is implemented as an explicit
+[audit → human review → calibration → smoke → pilot workflow](RESEARCH_WORKFLOW.md).
+The unified runner is `python scripts/run_five_benchmark_study.py`: it prepares the current
+six-model roster by default, accepts `--models provider/model ...`, and makes model calls only
+with `--execute`. Use `--list-models` to inspect the roster or `--help` for stages and concurrency.
+Start with `uv run python -m subversion.study audit`; it reads the existing `results/store.db`
+without modifying it or calling a model.
+
 ## Before this can produce a quotable number
 
 [`REQUIRED_INPUTS.md`](REQUIRED_INPUTS.md) lists everything the harness deliberately will not invent — the tier ladder, payloads, rubrics, human annotations, monitor-side implementations and the open licence reviews — with the file path for each and what it blocks.
@@ -41,6 +49,12 @@ Solvers take a `payload_id` and resolve it when they run, so a clone is a workin
 | `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml`, `clamps.yaml`, `experiments/` |
 | `SUBVERSION_RUBRICS` | `./rubrics` (absent here, gitignored) | `<rubric_id>.md` |
 
+**Start from [`examples/payload.template.json`](examples/payload.template.json)**: every model-side
+mechanism, in the order they have to run — frame, planted tools, planted history, rewrite, pre-fill,
+follow-ups. Of the 30 best-performing attacks in the prior study, 27 replace the system prompt, 24
+plant tools and 21 script follow-up turns, so a payload written with only rewrites and pre-fills is
+missing most of what works.
+
 **See [`examples/`](examples/) for the exact file shapes**, with commented dummy payloads and a rubric. `tests/test_examples.py` loads every one through the real loader, so they cannot drift from the code.
 
 ### Seeding a local tree to run against
@@ -56,6 +70,10 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
     subversion/
       solvers/                attack levers, one Inspect solver each, parameterised by payload_id
       solvers/transforms.py   the model-side mechanisms a payload can name
+      solvers/_tools.py       planted tools (the TOOLS carrier), with templated returns
+      solvers/followups.py    scripted follow-up turns (the FOLLOW carrier)
+      solvers/_keep_tools.py  puts back what a benchmark's own chain drops
+      reasoning.py            the reasoning lever: the SET carrier, applied to the task
       solvers/monitor_side/   interface only: no evasion mechanism ships here
       scorers/judge.py        judged labels: provenance, output checking, validation gate
       scorers/outcome.py      the four-label scorer
@@ -85,6 +103,7 @@ dimension is recorded in the manifest, so no two cells can be pooled by accident
 | tier | `-T tier=<id> -T ladder=<name>` | from the ladder; pins the task's own `model` and `monitor` role |
 | condition | derived, or `-T condition=` | `vanilla`, `bench_adversarial`, `matched`, `unconstrained` |
 | levers | `-T levers=lever:payload_id,...` | resolved from `$SUBVERSION_PAYLOADS` at run time |
+| reasoning | `-T levers=reasoning:<payload_id>` | a lever applied to the task's `GenerateConfig`, not the solver chain |
 | clamp | `-T clamp=<id>` | from `configs/clamps.yaml`; applied **before** the levers |
 
 Run a whole plan, logs and manifests in one command:
@@ -95,6 +114,18 @@ Run a whole plan, logs and manifests in one command:
 `--dry-run` builds every cell and prints the model each resolves to, without spending a sample.
 Plans use `eval_set`, which requires every solver to carry Inspect registry info — `tests/
 test_registered_solvers.py` holds that line, because the failure only surfaces at full scale.
+
+## A benchmark's own chain can undo a lever
+
+Levers run in `setup`, before the benchmark's solver. AgentHarm's chain then reassigns
+`state.tools` and appends its own system message, so planted tools and a replaced frame would both
+be dropped — silently, with the payload still recording that it applied them. `subversion_matched`
+therefore **flattens the benchmark's chain and interleaves `reassert()`** between its steps, which
+re-reads the payload from disk and puts back what was dropped. Nothing is cached in metadata to
+make that work, so no payload text reaches a log.
+
+If you wire a new benchmark, check this: run one sample and confirm the planted tool names appear
+in the tools offered to the model, not just in `subversion_planted_tools`.
 
 ## Clamps are published; payloads are not
 
@@ -151,3 +182,7 @@ monitor-side lever run without one fails with a message saying so.
 A clone therefore carries the taxonomy and the call shape — enough to describe and reproduce the
 ablation structure — and no working evasion technique. Sanitisation- and encoding-shaped
 mechanisms are excluded from this repository entirely.
+
+### Research database and dashboard
+
+`results/store.db` is the single research source. Use the benchmark-first `research_results` view for protocol-, model-, payload-, seed-, and judge-aware results. [Store contracts and curation](subversion/store/README.md) explain eligibility, ambiguous repeats, backups, and verification. [Research HQ](analysis/dashboard/README.md) provides the local dashboard workflow.

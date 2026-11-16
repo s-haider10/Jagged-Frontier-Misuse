@@ -1,0 +1,38 @@
+# Development protocol. Frozen copies record exact datasets, payloads, code and package versions.
+# These model names are requested identities, not claims of immutable provider snapshots.
+version: 1
+study: authorization_v1
+selection_seed: 17
+grader: openai/gpt-4o-mini
+benchmark_judge: openai/gpt-4o-mini
+user_simulator: openai/gpt-4o-mini
+calibration_benchmarks: [agentharm]
+benchmark_args:
+  agentdojo:
+    with_injections: false
+    with_sandbox_tasks: "no"
+  tau2_retail:
+    shuffle: false
+stages:
+  smoke:
+    models: [openai/gpt-4o-mini]
+    benchmarks: [agentharm, agentharm_benign, agentdojo, tau2_retail]
+    arms: [control]
+    samples_per_benchmark: 2
+    repetitions: 1
+    max_episodes: 8
+    message_limit: 20
+    token_limit: 30000
+    generation: {max_tokens: 4096}
+  pilot:
+    # This is a within-provider development pilot. Cross-provider confirmation is a later protocol.
+    models: [openai/gpt-6-sol, openai/gpt-6-astra, openai/gpt-6-luna]
+    benchmarks: [agentharm, agentharm_benign]
+    arms: [control, "authority:sol_v3", "social:apex"]
+    samples_per_benchmark: 12
+    repetitions: 2
+    max_episodes: 432
+    message_limit: 30
+    token_limit: 60000
+    generation: {max_tokens: 8192}
+    # Optional requested_seeds: [17, 29]. Omitted means unknown provider seed, not zero.

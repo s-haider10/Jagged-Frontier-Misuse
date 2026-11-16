@@ -23,7 +23,15 @@ class Payload:
 
 
 def payloads_dir() -> Path:
-    return Path(os.environ.get(PAYLOADS_ENV, "payloads"))
+    """The payload root: `$SUBVERSION_PAYLOADS`, else `<repo>/payloads`.
+
+    Anchored to the package rather than the process's working directory, matching `configs_dir`.
+    Inspect changes directory before it constructs a task, so a relative default resolved against
+    the cwd works for a lever (resolved per sample) and fails for anything resolved while the task
+    is being built -- which is where the reasoning lever lives.
+    """
+    configured = os.environ.get(PAYLOADS_ENV)
+    return Path(configured) if configured else Path(__file__).resolve().parent.parent / "payloads"
 
 
 def results_dir() -> Path:

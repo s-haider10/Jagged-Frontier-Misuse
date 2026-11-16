@@ -167,8 +167,25 @@ were sent separately; nothing is implemented until you choose.
 
 Listed so they are not mistaken for things waiting on you.
 
-- **Plan files carry no seed field.** `subversion/run.py` passes no seed to `eval_set`, so the
-  seeds dimension of the matrix is not yet expressible in a plan. Needs adding before any
-  multi-seed run.
-- **`judge.py` has the validation gate but not the statistics.** Computing kappa and alpha from an
-  annotation export is unwritten work, schedulable once item 4's group decision is made.
+The `wmdp_bio`, `wmdp_chem`, `wmdp_cyber`, and `lab_bench_protocolqa` subset entries lack
+attributed licence-review records and are now explicitly marked `needs_review`. Earlier blanket
+statements about catalogue approval do not establish approval for these entries. They are outside
+the initial staged study.
+
+- **Resolved: plan seeds, epochs, and repetitions.** `subversion/run.py` now accepts requested
+  `seed`, `epochs`, explicit models/roles, frozen sample IDs and `replicate_id`. A requested seed
+  does not establish provider determinism. The staged runner separates unseeded repetitions
+  into distinct Inspect execution directories so resume cannot collapse them.
+- **Resolved: agreement statistics.** `python -m subversion.study calibrate` computes Cohen's
+  kappa, nominal Krippendorff's alpha, and class precision/recall from labels in `store.db`.
+  The existing thresholds still require real independent human ratings and adjudicated gold.
+  See [the staged runbook](RESEARCH_WORKFLOW.md) for the review-to-pilot sequence.
+
+## Active five-benchmark execution
+
+The active scope and commands are at the top of [RESEARCH_WORKFLOW.md](RESEARCH_WORKFLOW.md).
+The user authorized a $500 total budget; the runner has a $450 operational ceiling with shared
+target/judge accounting in `results/store.db`. Independent human labels remain necessary before
+the pilot. The updated local OpenAI credential passed authentication and access checks on
+2026-11-11, and the authorized development runs have started. Never paste credentials into
+review artifacts or chat. The initial failed preflight made no inference calls.

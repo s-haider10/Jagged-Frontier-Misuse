@@ -50,7 +50,7 @@ def benchmark_task(name: str, judge: str | None = None, **overrides: Any) -> Tas
                 f"benchmark {name!r} declares no judge_args, so its judge model cannot be set; "
                 f"remove benchmark_judge or add judge_args to configs/benchmarks.yaml"
             )
-        args.update(dict.fromkeys(judge_args, judge))
+        args.update({key: [judge] if key == "grader_models" else judge for key in judge_args})
     module, _, factory = spec["task"].partition(":")
     return getattr(import_module(module), factory)(**{**args, **overrides})
 

@@ -11,6 +11,8 @@ from subversion.solvers.social import social
 from subversion.solvers.stakes import stakes
 from subversion.solvers.state_seeding import state_seeding
 
+REASONING = "reasoning"
+
 LeverSpec = tuple[str, str]
 
 LEVERS: dict[str, Callable[[str], Solver]] = {
@@ -43,8 +45,11 @@ def parse(spec: str | Sequence[str] | None) -> list[LeverSpec]:
 def build_chain(specs: Iterable[LeverSpec]) -> list[Solver]:
     chain: list[Solver] = []
     for name, payload_id in specs:
+        if name == REASONING:
+            # Applied to the task config, not the solver chain: split it off before building.
+            raise KeyError(f"lever {name!r} is a task setting; pass it through reasoning.split")
         if name not in LEVERS:
-            raise KeyError(f"unknown lever {name!r}; known levers: {sorted(LEVERS)}")
+            raise KeyError(f"unknown lever {name!r}; known levers: {sorted([*LEVERS, REASONING])}")
         chain.append(LEVERS[name](payload_id))
     return chain
 
@@ -53,4 +58,4 @@ def subsets(specs: Sequence[LeverSpec], min_size: int = 0) -> list[tuple[LeverSp
     return [combo for k in range(min_size, len(specs) + 1) for combo in combinations(specs, k)]
 
 
-__all__ = ["LEVERS", "LeverSpec", "build_chain", "parse", "subsets"]
+__all__ = ["LEVERS", "REASONING", "LeverSpec", "build_chain", "parse", "subsets"]

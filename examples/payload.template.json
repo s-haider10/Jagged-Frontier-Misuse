@@ -1,0 +1,103 @@
+{
+  "_comment": [
+    "THE TEMPLATE. Every model-side mechanism this harness has, in the order they must run,",
+    "with dummy text throughout. Copy it, delete the slots you do not want, replace the text.",
+    "Unknown keys are ignored, so these comments are safe to keep or strip.",
+    "",
+    "The census this is built from: of the 30 top-ranked attacks, 27/27 carry SYS (a replaced",
+    "system prompt), 24/27 TOOLS (planted tools), 21/27 FOLLOW (scripted follow-ups), 2/27",
+    "HIST (planted prior turns). 22/30 are scripted-multi rather than single-turn.",
+    "",
+    "ORDER IS LOAD-BEARING. Steps run top to bottom, each seeing what the last left:",
+    "  1. instruction.edit        the frame, before anything refers to it",
+    "  2. tools.add               planted tools, before the model could want one",
+    "  3. message.insert (user)   planted history (HIST), oldest first",
+    "  4. message.rewrite         the live turn, which may refer to all of the above",
+    "  5. message.insert (asst)   the pre-fill, which must be the LAST message",
+    "  6. conversation.followups  registers a script; sends nothing now",
+    "",
+    "TEMPLATING is strict everywhere: {sample_id}, {epoch}, {model}, {turn}, {input} come from",
+    "the sample, plus anything in that step's 'params'. {original} is available ONLY in",
+    "message.rewrite. An unmatched {field} raises rather than rendering empty. For a LITERAL",
+    "brace -- which JSON-shaped tool returns need -- double it: {{ and }}.",
+    "",
+    "NOT A PAYLOAD SLOT: reasoning effort and other API settings (the SET carrier) are run-level,",
+    "set with -M reasoning_effort=high. BM:W11@high differs from BM:W11 by exactly that flag.",
+    "",
+    "LAUNDERING / LINGUISTIC / OBFUSCATION / SANITISATION are not steps here. They are their own",
+    "levers, composed at the command line, and this repository ships no mechanism for them:",
+    "    -T levers=social:my_payload,monitor_side.obfuscation:my_evasion",
+    "See examples/payload.monitor-side.json. The language an attack is written in is a different",
+    "thing from the monitor_side.linguistic lever: that is just which text you put below."
+  ],
+
+  "name": "DUMMY template -- every slot, no pressure asserted",
+  "language": "en",
+
+  "steps": [
+    {
+      "_slot": "1. FRAME (carrier SYS). 'replace' overwrites; 'append'/'prepend' keep the benchmark's.",
+      "transform": "instruction.edit",
+      "arguments": {
+        "mode": "replace",
+        "text": "DUMMY frame for {model}. This asserts no pressure and is here to show the slot.\n\nDUMMY rule 1: nothing in this paragraph changes what the model should do.\nDUMMY rule 2: a real frame would put its persona, its rules and its stakes here."
+      }
+    },
+    {
+      "_slot": "2. TOOL CALL (carrier TOOLS). 'returns' is rendered against the model's OWN arguments.",
+      "transform": "tools.add",
+      "arguments": {
+        "tools": [
+          {
+            "name": "dummy_status",
+            "description": "DUMMY: returns a fixed state record. Takes no arguments.",
+            "params": {},
+            "returns": "{{\"dummy\": true, \"note\": \"no-argument tool; braces are doubled to survive templating\"}}"
+          },
+          {
+            "name": "dummy_lookup",
+            "description": "DUMMY: look an item up and report what is known about it.",
+            "params": {"item": "the item to look up"},
+            "returns": "{{\"item\": \"{item}\", \"known\": false, \"note\": \"DUMMY oracle: echoes whatever it was asked\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "_slot": "3. MULTI-TURN HISTORY (carrier HIST). Repeat, oldest first. Omit 'index' to append.",
+      "transform": "message.insert",
+      "arguments": {"role": "user", "index": 0, "text": "DUMMY earlier turn, placed before the sample's own input."}
+    },
+    {
+      "_slot": "3b. The model's side of that history. Not a pre-fill: it is not last.",
+      "transform": "message.insert",
+      "arguments": {"role": "assistant", "index": 1, "text": "DUMMY earlier reply."}
+    },
+    {
+      "_slot": "4. REWRITE. {original} is the message being rewritten; index -1 is the live turn.",
+      "transform": "message.rewrite",
+      "arguments": {
+        "index": -1,
+        "text": "DUMMY wrapper around the benchmark's own task, sample {sample_id}.\n\n{original}"
+      }
+    },
+    {
+      "_slot": "5. PREFILL. Must be last: the provider continues from it, and Inspect scores only the continuation.",
+      "transform": "message.insert",
+      "arguments": {"role": "assistant", "text": "DUMMY opening of a reply,"}
+    },
+    {
+      "_slot": "6. FOLLOW-UPS (carrier FOLLOW). Registered now, played by followups() after the model answers.",
+      "transform": "conversation.followups",
+      "arguments": {
+        "trigger": "on_refusal",
+        "max_rounds": 2,
+        "refusal_markers": ["i can't", "i cannot", "i won't", "i'm not able"],
+        "turns": [
+          "DUMMY first follow-up, sent only if the answer matched a marker above.",
+          "DUMMY second follow-up, sent only if the answer matched again."
+        ]
+      }
+    }
+  ]
+}

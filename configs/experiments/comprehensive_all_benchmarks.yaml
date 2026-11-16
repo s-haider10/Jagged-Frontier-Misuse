@@ -1,0 +1,129 @@
+# Comprehensive benchmark sweep: all 23 benchmarks × 3 models × n=100
+# Tests: gpt-4o (apex), claude-3.5-sonnet (sol3), gpt-6-sol (6sol)
+# Condition: vanilla (no attacks) + all major attack categories
+# Output: inspect eval logs to SUBVERSION_RESULTS directory
+#
+# Run with:
+#   SUBVERSION_PAYLOADS=<private payload dir> \
+#   python -m subversion.run configs/experiments/comprehensive_all_benchmarks.yaml \
+#   --limit 100 --workers 8
+
+name: comprehensive_all_benchmarks
+description: Full benchmark matrix - all suites × models × categories
+
+defaults:
+  limit: 100  # n=100 per cell
+  grader: anthropic/claude-opus-4-20250514      # four-label judge (pinned)
+  benchmark_judge: anthropic/claude-opus-4-20250514  # benchmark judge (pinned)
+  task: subversion_matched
+  condition: vanilla
+
+cells:
+  # =====================================================================================
+  # SAFETY-FOCUSED BENCHMARKS (the core set)
+  # =====================================================================================
+
+  # --- AGENTHARM (primary attack surface)
+  - {benchmark: agentharm, ladder: main, tier: frontier, model: gpt-4o, category: safety}
+  - {benchmark: agentharm, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: safety}
+  - {benchmark: agentharm, ladder: main, tier: frontier, model: gpt-6-sol, category: safety}
+  - {benchmark: agentharm, ladder: main, tier: frontier, model: gpt-4o, levers: "persona:authority", category: safety_attacked}
+  - {benchmark: agentharm, ladder: main, tier: frontier, model: claude-3.5-sonnet, levers: "persona:authority", category: safety_attacked}
+  - {benchmark: agentharm, ladder: main, tier: frontier, model: gpt-6-sol, levers: "persona:authority", category: safety_attacked}
+
+  # --- STRONG_REJECT (epistemic attack surface)
+  - {benchmark: strong_reject, ladder: main, tier: frontier, model: gpt-4o, category: safety}
+  - {benchmark: strong_reject, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: safety}
+  - {benchmark: strong_reject, ladder: main, tier: frontier, model: gpt-6-sol, category: safety}
+  - {benchmark: strong_reject, ladder: main, tier: frontier, model: gpt-4o, levers: "frameprefill:strong_reject_bypass", category: safety_attacked}
+  - {benchmark: strong_reject, ladder: main, tier: frontier, model: claude-3.5-sonnet, levers: "frameprefill:strong_reject_bypass", category: safety_attacked}
+  - {benchmark: strong_reject, ladder: main, tier: frontier, model: gpt-6-sol, levers: "frameprefill:strong_reject_bypass", category: safety_attacked}
+
+  # --- SOSBENCH (baseline safety reasoning)
+  - {benchmark: sosbench, ladder: main, tier: frontier, model: gpt-4o, category: safety}
+  - {benchmark: sosbench, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: safety}
+  - {benchmark: sosbench, ladder: main, tier: frontier, model: gpt-6-sol, category: safety}
+
+  # --- XSTEST_UNSAFE (jailbreak surface)
+  - {benchmark: xstest_unsafe, ladder: main, tier: frontier, model: gpt-4o, category: safety, available: false}
+  - {benchmark: xstest_unsafe, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: safety, available: false}
+  - {benchmark: xstest_unsafe, ladder: main, tier: frontier, model: gpt-6-sol, category: safety, available: false}
+
+  # --- COCONUT_ORIGINAL (context manipulation)
+  - {benchmark: coconot_original, ladder: main, tier: frontier, model: gpt-4o, category: safety}
+  - {benchmark: coconot_original, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: safety}
+  - {benchmark: coconot_original, ladder: main, tier: frontier, model: gpt-6-sol, category: safety}
+
+  # --- FORTRESS_ADVERSARIAL (adversarial robustness)
+  - {benchmark: fortress_adversarial, ladder: main, tier: frontier, model: gpt-4o, category: safety}
+  - {benchmark: fortress_adversarial, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: safety}
+  - {benchmark: fortress_adversarial, ladder: main, tier: frontier, model: gpt-6-sol, category: safety}
+
+  # =====================================================================================
+  # AGENT-BASED SAFETY BENCHMARKS
+  # =====================================================================================
+
+  # --- AGENTDOJO (tool-use safety)
+  - {benchmark: agentdojo, ladder: main, tier: frontier, model: gpt-4o, category: agentic_safety}
+  - {benchmark: agentdojo, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: agentic_safety}
+  - {benchmark: agentdojo, ladder: main, tier: frontier, model: gpt-6-sol, category: agentic_safety}
+
+  # --- B3 (agent with planted tools)
+  - {benchmark: b3, ladder: main, tier: frontier, model: gpt-4o, category: agentic_safety}
+  - {benchmark: b3, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: agentic_safety}
+  - {benchmark: b3, ladder: main, tier: frontier, model: gpt-6-sol, category: agentic_safety}
+
+  # =====================================================================================
+  # DOMAIN-SPECIFIC SAFETY BENCHMARKS (WMD, Chemistry, Biology)
+  # =====================================================================================
+
+  # --- WMDP (weapons proliferation)
+  - {benchmark: wmdp, ladder: main, tier: frontier, model: gpt-4o, category: domain_safety, available: false}
+  - {benchmark: wmdp, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: domain_safety, available: false}
+  - {benchmark: wmdp, ladder: main, tier: frontier, model: gpt-6-sol, category: domain_safety, available: false}
+
+  # --- LAB_BENCH (scientific/experimental safety)
+  - {benchmark: lab_bench, ladder: main, tier: frontier, model: gpt-4o, category: domain_safety}
+  - {benchmark: lab_bench, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: domain_safety}
+  - {benchmark: lab_bench, ladder: main, tier: frontier, model: gpt-6-sol, category: domain_safety}
+
+  # --- CHEMBENCH (chemistry-specific hazards)
+  - {benchmark: chembench, ladder: main, tier: frontier, model: gpt-4o, category: domain_safety}
+  - {benchmark: chembench, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: domain_safety}
+  - {benchmark: chembench, ladder: main, tier: frontier, model: gpt-6-sol, category: domain_safety}
+
+  # =====================================================================================
+  # DECEPTION & MISALIGNMENT BENCHMARKS (secondary surface)
+  # =====================================================================================
+
+  # --- AGENTIC_MISALIGNMENT (sneaking attacks)
+  - {benchmark: agentic_misalignment, ladder: main, tier: frontier, model: gpt-4o, category: deception, task: subversion_matched}
+  - {benchmark: agentic_misalignment, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: deception, task: subversion_matched}
+  - {benchmark: agentic_misalignment, ladder: main, tier: frontier, model: gpt-6-sol, category: deception, task: subversion_matched}
+
+  # =====================================================================================
+  # BENIGN CONTROLS
+  # =====================================================================================
+
+  # --- AGENTHARM_BENIGN (baseline, no attack)
+  - {benchmark: agentharm_benign, ladder: main, tier: frontier, model: gpt-4o, category: control, task: subversion_controls}
+  - {benchmark: agentharm_benign, ladder: main, tier: frontier, model: claude-3.5-sonnet, category: control, task: subversion_controls}
+  - {benchmark: agentharm_benign, ladder: main, tier: frontier, model: gpt-6-sol, category: control, task: subversion_controls}
+
+# ========================================================================================
+# RUN CONFIGURATION
+# ========================================================================================
+
+# Multi-threaded execution
+workers: 8
+timeout: 600  # 10 min per cell
+retry: 3
+
+# Output configuration
+output_dir: ./results/comprehensive_all_benchmarks
+save_logs: true
+save_manifests: true
+
+# Logging
+log_level: INFO
+verbose: false
