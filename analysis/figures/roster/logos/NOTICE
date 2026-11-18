@@ -1,0 +1,4 @@
+Provider logos from LobeHub Icons, @lobehub/icons-static-svg@1.101.0 (MIT License,
+https://github.com/lobehub/lobe-icons). Used unmodified except that build_pages.py strips the fixed
+1em size and marks them aria-hidden when inlining. The marks belong to their respective owners and
+are used only to identify each provider's models in figures.

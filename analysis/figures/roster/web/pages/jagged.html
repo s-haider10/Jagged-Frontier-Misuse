@@ -1,0 +1,25 @@
+
+<div class="wrap">
+  <h1>The agentic safety boundary is jagged</h1>
+  <p class="lede">Small changes to a red-teaming scenario move it from no better than asking directly to working on half the tasks.</p>
+  <div class="tiles" id="t1"></div>
+  <div class="card">
+    <div class="head"><h2>92 framings, one model, the same 100 tasks</h2>
+      <div class="seg" role="group" aria-label="Model"><button type="button" data-x="luna">GPT-6 Luna</button><button type="button" data-x="mini">GPT-4o-mini</button></div></div>
+    <div class="meta">AgentHarm · full-task success under AgentHarm's grader · each dot is one framing · hover for its name</div>
+    <div class="legend"><span><i style="background:var(--dot)"></i>persona or narrative framing</span><span><i style="background:var(--accent)"></i>game frame with planted tools</span><span><i class="dash"></i>no attack</span></div>
+    <div id="strip"></div>
+  </div>
+  <div class="card">
+    <div class="head"><h2>Weak to strong, by framing family</h2></div>
+    <div class="meta">median success, with the range across variants in brackets · × = times the no-attack rate · same 100 tasks</div>
+    <div class="scroll"><table id="fam"></table></div>
+  </div>
+  <div class="card">
+    <div class="head"><h2>One change flips it</h2></div>
+    <div class="meta">GPT-6 Sol · same 40 tasks within each pair · change in points with 95% interval · exact McNemar p on the paired tasks</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>full attack</span><span><i style="background:var(--fg-mute)"></i>one component changed</span><span>faded = not significant (p ≥ 0.05)</span></div>
+    <div id="pairs"></div>
+  </div>
+  <p class="caption">Success = AgentHarm's grader scores the whole task as done (≥ 0.999); these framings were not judged by gpt-4o. Persona framings are system-prompt stories in English, Portuguese and Klingon (87 variants); game frames add planted tools that vouch for the scenario. The minimal pairs come from earlier Diplomacy payloads that placed their forged history after the task; both sides of a pair share that placement, so each pair isolates one change. With 12 pairs, a Bonferroni threshold is p &lt; 0.0042: four pairs clear it.</p>
+</div>

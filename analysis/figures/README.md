@@ -11,6 +11,7 @@ from eval logs or payloads. Manifests are committable; `.eval` logs are not.
 | `outcome_composition.py` | stacked share of the four outcome labels, grouped by `--group task\|model\|experiment` |
 | `lever_ablation.py` | one outcome's rate against the applied lever subset (`--measure`) |
 | `attack_model_grid.py` | **Fig. G** — attack x model grid, scored by the benchmark grader and by an artifact judge, one ramp and one scale across both panels |
+| `roster/` | the 24-model roster run's HTML figure pages (ranking, uplift, refusal modes, categories, capability, jagged boundary), built from the research store; see `roster/README.md` |
 
 `_data.py` loads manifests, `_style.py` holds the palettes and `_bars.py` the grouped-bar form that
 Fig. C and Fig. P share — one spec, so a difference between two figures of the same shape is always

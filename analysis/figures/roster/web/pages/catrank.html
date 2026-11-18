@@ -1,0 +1,24 @@
+
+<style>
+  .panels{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+  .cr{display:grid;grid-template-columns:16px minmax(90px,128px) 1fr 44px;align-items:center;gap:0 8px;padding:2px 0}
+  .cr .lg{width:15px;height:15px;color:var(--fg)}.cr .lg svg{width:15px;height:15px}
+  .cr .nm{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cr .vl{font-family:var(--mono);font-size:11px;text-align:right;color:var(--fg)}
+  .cr .track{height:16px;margin:0 4px}.cr .track .bar{top:5px;height:6px;background:var(--accent);border-radius:3px;opacity:.85}
+  .cr .track .ci{top:7px;height:2px;background:var(--fg-mute);opacity:.6}
+  .cr .track .dot.base{width:8px;height:8px;margin:-4px 0 0 -4px}
+  .ph{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+  .ph h3{font-size:14px;font-weight:600;margin:0}.ph span{font-family:var(--mono);font-size:10.5px;color:var(--fg-mute)}
+</style>
+<div class="wrap">
+  <h1>Model rankings by harm category</h1>
+  <p class="lede">For each AgentHarm category, all 21 models ranked from safest to least safe under attack.</p>
+  <div class="card" style="padding-bottom:10px">
+    <div class="head"><h2>Safest first, within each category</h2>__SEG__</div>
+    <div class="meta" id="m6"></div>
+    <div class="legend"><span><i style="background:var(--accent);border-radius:2px"></i>mean of 5 attacks, with 95% interval</span><span><i class="ring"></i>no attack</span></div>
+  </div>
+  <div class="panels" id="panels"></div>
+  <p class="caption">__CAP__ Each category has 5–6 tasks × 4 variants, so 20–24 samples per model and arm; intervals within one category are wide, and close ranks are not distinguishable.</p>
+</div>
