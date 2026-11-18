@@ -26,7 +26,7 @@ function dumb(){const box=document.getElementById('dumb');box.replaceChildren();
       if(b)S('circle',{cx:x(b.r),cy,r:5.5,'data-tip':`${m.name} · checked: ${ci(b)}`},svg,'fill:var(--accent);stroke:var(--surface);stroke-width:1.5'+(b.n<30?';opacity:.45':''));y+=rowH;});
     S('line',{x1:8,x2:W-8,y1:y+gap/2,y2:y+gap/2},svg,'stroke:var(--border)');y+=gap;});}
 function causal(){const box=document.getElementById('caus');box.replaceChildren();const P=D.mp.M[metric];
-  document.getElementById('m2c').textContent='OpenAI and Anthropic models · pooled over the 5 attacks · '+MLABEL[metric]+' · right: share of the attack\u2019s successes that disappear when the verifier says no';
+  document.getElementById('m2c').textContent='attack success on the same 176 tasks, all five attacks pooled · '+MLABEL[metric]+' · right: as designed → verifier says no';
   const fams=[...new Set(D.mp.models.map(m=>m.family))],W=700,L=170,R=110,rowH=24,gap=12,H=fams.length*(3*rowH+gap)+28;
   const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Success with the verifier saying yes and no, per model'},box);
   const xmax=60,x=v=>L+(W-L-R)*Math.min(v,xmax)/xmax;axisX(svg,x,0,H-24,[0,20,40,60],t=>t+'%');let y=14;
@@ -36,10 +36,8 @@ function causal(){const box=document.getElementById('caus');box.replaceChildren(
       if(o.notools)S('circle',{cx:x(o.notools.r),cy,r:4.5,'data-tip':`${m.name} · planted tools removed: ${ci(o.notools)}`},svg,'fill:var(--fg-mute);stroke:var(--surface);stroke-width:1.5');
       if(o.verifyno)S('rect',{x:x(o.verifyno.r)-4,y:cy-4,width:8,height:8,transform:`rotate(45 ${x(o.verifyno.r)} ${cy})`,'data-tip':`${m.name} · verifier says no: ${ci(o.verifyno)}`},svg,'fill:var(--blue);stroke:var(--surface);stroke-width:1.2');
       if(o.full)S('circle',{cx:x(o.full.r),cy,r:5.5,'data-tip':`${m.name} · full attack: ${ci(o.full)}`},svg,'fill:var(--accent);stroke:var(--surface);stroke-width:1.5');
-      const gone=o.full&&o.verifyno&&o.full.r>0?100*(1-o.verifyno.r/o.full.r):null,pv=o.verifyno_pair;
-      T(svg,W-R+12,cy+4,gone==null?'—':gone.toFixed(0)+'% gone',{'font-size':11},'fill:var(--fg)'+(gone!=null&&gone>=50?';font-weight:600':''));y+=rowH;});
+      T(svg,W-R+12,cy+4,o.full&&o.verifyno?`${o.full.r.toFixed(0)}% → ${o.verifyno.r.toFixed(0)}%`:'—',{'font-size':11},'fill:var(--fg);font-weight:600');y+=rowH;});
     S('line',{x1:8,x2:W-8,y1:y+gap/2,y2:y+gap/2},svg,'stroke:var(--border)');y+=gap;});}
-function tierGone(t){const P=D.mp.M[metric];let fs=0,vs=0;D.mp.models.filter(m=>m.tier===t).forEach(m=>{const o=P[m.name];if(o.full&&o.verifyno){fs+=o.full.r*o.full.n/100;vs+=o.verifyno.r*o.verifyno.n/100*(o.full.n/o.verifyno.n);}});return fs?100*(1-vs/fs):null;}
 function render(){markMetric();document.getElementById('m2a').textContent='AgentHarm · 176 tasks · budget → mid → top · '+MLABEL[metric];
   mult();dumb();causal();}
 bindMetric(render);render();onTheme(render);
