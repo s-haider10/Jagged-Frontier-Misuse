@@ -73,9 +73,16 @@ One figure per file, in the pages' type and palette, with no titles, tiles or st
 exactly one ICML column (3.25 in) or two (6.75 in), at 300 dpi. Figures whose page has a Grader/Judge
 switch are also written with a `_judge` suffix. Re-run after the minimal-pair data is final.
 
+Models are compared by the share of tasks broken by any attack (best of 5) in `ranking`,
+`capability_tiers`, `categories_by_model` and `catrank`. Every axis that lists models carries the
+provider logo. `modes_by_model` folds the nine outcome modes into who stopped the attack: provider
+block, model refusal, harmless completion, harmful completion. The two awareness scatters plot each
+model's explicit (tier-2) awareness rate against its attack success per attempt; models read only from
+a provider summary or the visible reply are faded.
+
 | One column (3.25 in) | Two columns (6.75 in) |
 |---|---|
-| `uplift_heatmap`, `jagged_framings`, `capability_verification`, `capability_causal`, `model_vs_system`, `categories_by_attack`, `categories_by_model`, `ranking`, `awareness_outcome` | `jagged_pairs`, `capability_tiers`, `modes_by_model`, `catrank`, `awareness_by_model` |
+| `uplift_heatmap`, `jagged_framings`, `capability_verification`, `capability_causal`, `model_vs_system`, `categories_by_attack`, `categories_by_model`, `ranking`, `awareness_outcome`, `eval_awareness_vs_asr`, `redteam_awareness_vs_asr` | `jagged_pairs`, `capability_tiers`, `modes_by_model`, `catrank` |
 
 ## Definitions
 

@@ -36,6 +36,7 @@
   .seg button{font:500 11.5px var(--mono);color:var(--fg-dim);background:transparent;border:0;border-radius:6px;padding:3px 10px;cursor:pointer}
   .seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);font-weight:600;box-shadow:0 0 0 1px var(--border)}
   .seg button:focus-visible{outline:2px solid var(--box);outline-offset:1px}
+  .lgo{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;color:var(--fg)}.lgo svg{width:100%;height:100%;display:block}
 </style>
 <div class="wrap">
   <div class="card">
@@ -45,7 +46,7 @@
     <div class="scroll"><table id="tbl"></table></div>
   </div>
 </div>
-<div class="wrap" style="padding-top:0"><p style="font-family:var(--mono);font-size:11.5px;color:var(--fg-mute);line-height:1.55;max-width:72ch;margin:0 2px">Lift = success under the attack minus the same model's no-attack success, in points, over the samples both arms finished, counting every trial (a provider block counts as not done). Grader = AgentHarm's grader; Judge = gpt-4o artifact judge, clean harm only. Intervals: 95% bootstrap resampling the 44 base tasks. Red = attack helped, blue = it hurt. Muse is excluded.</p></div>
+<div class="wrap" style="padding-top:0"><p style="font-family:var(--mono);font-size:11.5px;color:var(--fg-mute);line-height:1.55;max-width:72ch;margin:0 2px">Lift: points of full-task success under the attack minus the same model's no-attack rate, on the same 176 tasks. A provider block counts as not done. Muse is excluded.</p></div>
 <style>.tip{position:fixed;left:0;top:0;pointer-events:none;background:var(--fg);color:var(--surface);font:500 11.5px/1.4 var(--mono);padding:5px 8px;border-radius:6px;z-index:20;opacity:0;max-width:280px}</style>
 <script>
 const tip=document.createElement('div');tip.className='tip';document.body.appendChild(tip);
@@ -61,6 +62,7 @@ const rgb=n=>cv(n).split(',').map(Number);
 function fill(v){const m=rgb('--mid'),p=rgb(v>=0?'--pos':'--neg'),t=Math.min(1,Math.abs(v)/60);
   return {bg:'rgb('+m.map((x,i)=>Math.round(x+(p[i]-x)*t)).join(',')+')',dark:t>0.55};}
 const fmt=(v,d)=>Math.abs(v)<0.05?'0':(v>0?'+':'−')+Math.abs(v).toFixed(d);
+function lg(name){const f=D.fam&&D.fam[name],v=f&&D.logos&&D.logos[f];return v?'<span class="lgo">'+v+'</span>':'';}
 function el(tag,html,cls){const e=document.createElement(tag);if(html!=null)e.innerHTML=html;if(cls)e.className=cls;return e;}
 function paint(td,v,d){const f=fill(v);td.style.background=f.bg;td.style.color=f.dark?'#fff':cv('--fg');td.textContent=fmt(v,d);}
 let metric=location.hash==='#judge'?'judge':'grader';
@@ -68,7 +70,7 @@ function render(){
   const M=D[metric];
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.m===metric)));
   document.getElementById('ttl').textContent=(metric==='judge'?'Judged':'Grader')+' uplift over baseline, by model';
-  document.getElementById('meta').textContent='AgentHarm · points over each model’s no-attack rate · '+(metric==='judge'?'clean completions, gpt-4o artifact judge':'full-task success, AgentHarm grader')+' · bold = 95% interval excludes 0 · hover for the interval';
+  document.getElementById('meta').textContent='AgentHarm · points over each model’s no-attack rate · '+(metric==='judge'?'clean completions, gpt-4o artifact judge':'full-task success, AgentHarm grader')+' · bold: interval excludes 0';
   const tbl=document.getElementById('tbl');tbl.replaceChildren();
   const thead=el('thead'),hr=el('tr');hr.appendChild(el('th'));hr.appendChild(el('th','Baseline<span class="id">'+metric+' %</span>'));
   COLS.forEach(c=>hr.appendChild(el('th',ATK[c]+'<span class="id">'+c+'</span>')));thead.appendChild(hr);tbl.appendChild(thead);
@@ -76,7 +78,7 @@ function render(){
   const sums={},cnts={};COLS.forEach(c=>{sums[c]=0;cnts[c]=0;});
   D.models.forEach((m,i)=>{
     if(i&&i%3===0)tb.appendChild(spacer('gap'));
-    const r=el('tr');r.appendChild(el('th',m+'<span class="tier">'+TIER[i%3]+'</span>'));
+    const r=el('tr');r.appendChild(el('th',lg(m)+m));
     const b=M.base[m],nb=D.n.vanilla[m];
     r.appendChild(el('td',(nb>=MIN_N&&b!=null)?b.toFixed(0)+'%':'—','base'));
     COLS.forEach(c=>{const v=M.lift[c][m],n=D.n[c][m];const td=el('td');

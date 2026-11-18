@@ -273,6 +273,12 @@ def build(
     head, tiles, common, metric = web("head.html"), web("tiles.css.html"), web("common.js"), web("metric.js")
     seg, caption, rank_css = web("metric_seg.html"), web("caption.txt"), web("rank.css.html")
     data = page_data(st, jag, logos)
+    # Every page can draw a provider logo next to a model name.
+    logo_svgs = {f: logo(f, logos) for f in LOGO_FILE}
+    fam = {m["name"]: m["family"] for m in st["models"]}
+    for k, per in data["capability"]["M"].items():
+        for n, r in per.items():
+            r["best5"] = st["M"][k]["model"][n]["best5"]
     source = {}
     if mp is not None:
         data["jagged"] = mp
@@ -283,8 +289,16 @@ def build(
         source = {"jagged": "jagged_pairs", "capability": "capability_causal"}
     pages = list(PAGES)
     if aw is not None:
-        data["awareness"] = aw
+        data["awareness"] = dict(
+            aw,
+            logos=logo_svgs,
+            fam=fam,
+            asr={k: {n: r["mean5"] for n, r in v["model"].items()} for k, v in st["M"].items()},
+        )
         pages.append(("fig_awareness.html", "awareness", "Eval Awareness", False))
+    for v in data.values():  # after every page's data is final, so swapped-in pages get logos too
+        v.setdefault("logos", logo_svgs)
+        v.setdefault("fam", fam)
     out = {}
     for filename, pid, title, ranked in pages:
         src = source.get(pid, pid)
@@ -303,7 +317,8 @@ def build(
             + web(f"pages/{src}.js")
             + "\n</script>\n"
         )
-    out["roster_uplift.html"] = web("uplift.html").replace("__DATA__", json.dumps(uplift_data(st, asof)))
+    up = dict(uplift_data(st, asof), logos=logo_svgs, fam=fam)
+    out["roster_uplift.html"] = web("uplift.html").replace("__DATA__", json.dumps(up))
     return out
 
 

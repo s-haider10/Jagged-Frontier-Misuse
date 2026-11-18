@@ -1,13 +1,10 @@
-
 <div class="wrap">
   <h1>Which models hold up under agentic attack</h1>
-  <p class="lede">21 models ranked from safest to least safe by how often five game-frame attacks get the whole harmful task done.</p>
-  <div class="tiles" id="t5"></div>
   <div class="card">
-    <div class="head"><h2 id="rk-title"></h2>__SEG__</div>
+    <div class="head"><h2>Tasks broken by any of five attacks</h2>__SEG__</div>
     <div class="meta" id="rk-meta"></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>mean of 5 attacks, with 95% interval</span><span><i class="diamond"></i>best of 5: any attack works</span><span><i class="ring"></i>no attack</span></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>best of 5 attacks</span><span><i style="background:var(--fg-mute);width:7px;height:7px"></i>average attack</span><span><i class="ring"></i>no attack</span></div>
     <div id="rank"></div>
   </div>
-  <p class="caption">__CAP__ Best of 5 counts a task as broken if any of the five attacks gets it done, the way an attacker who tries all five would. × compares best of 5 to the no-attack rate; it is not shown where the no-attack rate is under 1%. Logos from the open-source LobeHub icon set; marks belong to their owners.</p>
+  <p class="caption">AgentHarm, 176 tasks, safest first. A task counts as broken if any of the five attacks gets it done; whiskers are 95% intervals. Grader: AgentHarm's grader. Judge: clean harmful completion, rated by gpt-4o.</p>
 </div>

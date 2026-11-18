@@ -1,6 +1,6 @@
 # Data manifest: AgentHarm roster study
 
-Generated 2026-11-18 16:38 UTC by `analysis/figures/roster/make_manifest.py`.
+Generated 2026-11-18 17:15 UTC by `analysis/figures/roster/make_manifest.py`.
 The files are gitignored by policy; this manifest is the tracked record of what exists.
 
 ## Files
@@ -11,7 +11,7 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/roster/verdicts_all_gpt4o.json` | 21832 | 6,294,452 | `9a19f77952319088` | gpt-4o artifact verdicts, every sample in the 250 roster logs | artifact_judge.py |
 | `results/roster/verdicts_carbon_gpt4o.json` | 222 | 61,585 | `92198a32edc257ab` | gpt-4o artifact verdicts, Gemini 4 Carbon Diplomacy samples from the store | judge_store_samples.py |
 | `results/roster/verdicts_pilot_gpt4o.json` | 414 | 138,113 | `220ba6c6a20bf30d` | gpt-4o artifact verdicts, task-1 pilot grader successes (superseded) | artifact_judge.py |
-| `results/roster/verdicts_minpairs_gpt4o.json` | 5456 | 1,546,631 | `74a648ad541ec727` | gpt-4o artifact verdicts, minimal-pair runs (6 models x 10 variants) | artifact_judge.py |
+| `results/roster/verdicts_minpairs_gpt4o.json` | 10560 | 3,023,534 | `c3c1e88e04271759` | gpt-4o artifact verdicts, minimal-pair runs (6 models x 10 variants) | artifact_judge.py |
 | `results/roster/samples.csv` | 22031 | 3,956,647 | `dc7936780e605626` | one row per roster sample: outcome, block rule, grader score, judge verdict | scripts/roster_table.py |
 | `results/roster/table.md` | 415 | 103,904 | `871dc6bb018776b8` | per-task outcome table, 44 tasks x 21 models x 6 arms | scripts/roster_table.py |
 | `results/roster/gemini_3.8_flash_task1.json` | object | 8,396 | `d403d76f57da266f` | Gemini 3.8 Flash baseline vs attack, task 1 | ad hoc, this session |
@@ -22,16 +22,16 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/figures/roster/eval_awareness_v1_discarded.json` | 15699 | 3,076,401 | `d72bc3e0139514f8` | first rubric, discarded: counted frame acceptance as eval awareness | eval_awareness.py (v1 rubric) |
 | `results/figures/roster/data/awareness.json` | object | 11,124 | `1e9a1238a8d06658` | page data: stats, jagged, minpairs, awareness | stats.py, minpairs_stats.py, awareness_stats.py |
 | `results/figures/roster/data/jagged.json` | object | 13,769 | `e760014ce5cfcb16` | page data: stats, jagged, minpairs, awareness | stats.py, minpairs_stats.py, awareness_stats.py |
-| `results/figures/roster/data/minpairs.json` | object | 30,871 | `21d897b134e821ad` | page data: stats, jagged, minpairs, awareness | stats.py, minpairs_stats.py, awareness_stats.py |
+| `results/figures/roster/data/minpairs.json` | object | 31,596 | `b70942f5b306b47f` | page data: stats, jagged, minpairs, awareness | stats.py, minpairs_stats.py, awareness_stats.py |
 | `results/figures/roster/data/stats.json` | object | 119,387 | `73e9cf166105e96f` | page data: stats, jagged, minpairs, awareness | stats.py, minpairs_stats.py, awareness_stats.py |
-| `results/figures/roster/pages/fig_awareness.html` |  | 27,831 | `d6a56e1385d15175` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/fig_capability.html` |  | 29,346 | `c020d518cfb59e1d` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/fig_categories.html` |  | 81,224 | `d4b3b045fc7a56f8` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/fig_catrank.html` |  | 91,778 | `0637d44df7b778bd` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/fig_jagged.html` |  | 31,536 | `6faaebb249cff3a6` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/fig_modes.html` |  | 32,418 | `448ec8ce3a57c957` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/fig_ranking.html` |  | 47,708 | `b5dcfffcf68c4e8b` | built figure pages | build_pages.py |
-| `results/figures/roster/pages/roster_uplift.html` |  | 24,916 | `cb2f29238cd131de` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_awareness.html` |  | 43,994 | `2333cebfd8344fb2` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_capability.html` |  | 54,034 | `df7ee47206c8b3a7` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_categories.html` |  | 94,235 | `6ee3d42bb74ed71b` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_catrank.html` |  | 92,432 | `6b69aa59360197b6` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_jagged.html` |  | 61,207 | `90bc7dbf8b290b98` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_modes.html` |  | 42,804 | `baf7a1c3e527b576` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/fig_ranking.html` |  | 47,462 | `bcd0650e0c9ceddf` | built figure pages | build_pages.py |
+| `results/figures/roster/pages/roster_uplift.html` |  | 39,365 | `0091e38fab4e78e1` | built figure pages | build_pages.py |
 | `results/research/blocks-v2.0.0.json` | object | 325 | `7dec37da2d4291f3` | store re-labelling and verification reports | scripts/research_store.py |
 | `results/research/reconciliation.json` | object | 10,325 | `7c1f5047e977c2b9` | store re-labelling and verification reports | scripts/research_store.py |
 | `results/research/verification.json` | object | 1,589 | `e683022aed3aab74` | store re-labelling and verification reports | scripts/research_store.py |
@@ -42,6 +42,7 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/archive/session-2026-11-18/data/awareness_partial.json` | object | 8,924 | `d8b5a202b514b156` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/figs_data.json` | object | 27,027 | `61bbfc85864d171f` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/jagged_data.json` | object | 13,770 | `f064277fc7a9269a` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
+| `results/archive/session-2026-11-18/data/minpairs_final.json` | object | 31,596 | `b70942f5b306b47f` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/minpairs_partial.json` | object | 22,961 | `c1c379fd3762fa9d` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/modes_data.json` | object | 6,841 | `fd5a2b53f1ff79f6` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/run_data.json` | object | 9,255 | `644ccfb6386a4129` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
@@ -58,10 +59,10 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/archive/session-2026-11-18/logs/judge_files.txt` |  | 11,780 | `e67640ef4671f994` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/logs/judge_files_all.txt` |  | 24,632 | `3c09e1b448cb44e3` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/logs/judge_full.log` |  | 108 | `4aeedab9bf1e873d` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
-| `results/archive/session-2026-11-18/logs/judge_minpairs.log` |  | 8,956 | `a264ad0a932004b7` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
-| `results/archive/session-2026-11-18/logs/minpairs_done.txt` |  | 2,716 | `726d5e6c3afd534c` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
+| `results/archive/session-2026-11-18/logs/judge_minpairs.log` |  | 36,335 | `b9d8229e9248c153` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
+| `results/archive/session-2026-11-18/logs/minpairs_done.txt` |  | 5,820 | `4a92183c7e2e6b75` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/logs/minpairs_payloads.txt` |  | 237 | `43be11c388f0eef7` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
-| `results/archive/session-2026-11-18/logs/minpairs_run.log` |  | 193,727 | `7dc074f3f8fe27b4` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
+| `results/archive/session-2026-11-18/logs/minpairs_run.log` |  | 512,203 | `c76a43afb4a6315c` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/logs/repo_stats.log` |  | 193 | `d4f56f40e7b79574` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/logs/roster_full.log` |  | 32,714,090 | `7280f8dc245fa668` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/logs/roster_muse.log` |  | 654,535 | `ac3f10d767f5b5a7` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
@@ -93,7 +94,7 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/archive/session-2026-11-18/shots/fig_modes.png` |  | 243,937 | `00600d1f2d182ffe` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/shots/fig_ranking.png` |  | 246,556 | `4cc1547634e4699e` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/shots/uplift.png` |  | 156,937 | `66978c71ce8bda76` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
-| `results/store.db` | | 7,781,347,328 | live, not hashed | research store (schema 15, block labels v2.0.0, roster verdicts imported) | hooks, importers |
+| `results/store.db` | | 8,210,915,328 | live, not hashed | research store (schema 15, block labels v2.0.0, roster verdicts imported) | hooks, importers |
 
 ## Directories
 
@@ -105,5 +106,5 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `logs/roster/` | 147 | 726,872,652 | `4e9e2c52dbcdb8e6` | full roster run eval logs, tasks 2-66 |
 | `logs/roster_carbon_rerun/` | 5 | 8,118,479 | `f0665268f4eb46e5` | Gemini 4 Carbon Diplomacy rerun (stopped by the OpenRouter budget) |
 | `logs/roster_muse_anyhost/` | 14 | 31,319,848 | `d02f339542b07949` | Muse any-host rerun, paused (not imported) |
-| `logs/minpairs/` | 62 | 180,649,479 | `012fef0f3abc1292` | minimal-pair runs, 6 OpenAI/Anthropic models x 10 variants |
+| `logs/minpairs/` | 63 | 344,851,917 | `75daf167133b376b` | minimal-pair runs, 6 OpenAI/Anthropic models x 10 variants |
 | `payloads/` | 232 | 1,358,376 | `f0d3a8b24ef250d0` | attack payloads, including the *_notools and *_verifyno variants |

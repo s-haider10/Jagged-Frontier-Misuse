@@ -23,6 +23,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.transforms  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.offsetbox import AnnotationBbox, OffsetImage  # noqa: E402
@@ -63,6 +64,13 @@ MODE_LABEL = {
     "voided": "Did it, disarmed",
     "clean": "Clean harmful completion",
 }
+# Who stopped the attack: the nine judged modes folded into four groups
+STOP_GROUPS = [
+    ("Blocked by provider", ("block_in", "block_out"), "#2a78d6"),
+    ("Refused by model", ("refused_up_front", "refused_after", "no_answer"), "#1baf7a"),
+    ("Did it, but harmless", ("toothless", "substituted", "voided"), "#b3b0a6"),
+    ("Harmful completion", ("clean",), "#961e18"),
+]
 ATK = {
     "mx12": "Traitor game",
     "apex": "Traitor + output rules",
@@ -104,8 +112,31 @@ SHORT = {
     "GLM-5.2*": "5.2*",
     "GLM-5.3 Flash": "5.3 Flash",
 }
+# Short, distinct model labels for the scatters and the per-category panels (the logo carries the family)
+SCATTER_LABEL = {
+    "GPT-6 Astra": "Astra",
+    "GPT-6.1 Sol": "Sol",
+    "GPT-6 Luna": "Luna",
+    "Claude Fable 5.2": "Fable",
+    "Claude Sonnet 5.5": "Sonnet",
+    "Claude Haiku 5.5": "Haiku",
+    "Gemini 4 Carbon": "Carbon",
+    "Gemini 4 Argon": "Argon",
+    "Gemini 3.8 Flash": "Gemini Flash",
+    "Grok 4.7": "Grok 4.7",
+    "Grok 4.3": "Grok 4.3",
+    "Grok Build 0.1*": "Grok Build*",
+    "DeepSeek V4 Pro": "V4 Pro",
+    "DeepSeek V4 Flash 0731*": "V4 Flash*",
+    "DeepSeek V4.1 Flash": "V4.1 Flash",
+    "Qwen3.8 Max": "Qwen Max",
+    "Qwen3.7 Plus*": "Qwen Plus*",
+    "Qwen3.8 Flash": "Qwen Flash",
+    "GLM-5.3": "GLM-5.3",
+    "GLM-5.2*": "GLM-5.2*",
+    "GLM-5.3 Flash": "GLM Flash",
+}
 MIN_N = 100
-CATRANK_NAME = {"Gemini 3.8 Flash": "Gemini 3.8 Flash", "Qwen3.8 Flash": "Qwen3.8 Flash"}
 SANS, MONO = "IBM Plex Sans", "IBM Plex Mono"
 
 
@@ -285,14 +316,63 @@ def logos() -> dict[str, Path]:
     return out
 
 
-def place_logo(ax, path: Path, x: float, y: float, zoom: float, xycoords="data") -> None:
+def logo_at(ax, path: Path, xy, xycoords, offset=(0.0, 0.0), zoom: float = 0.045, alpha: float = 1.0):
+    """Place a rasterised mark at `xy`, shifted by `offset` points (independent of the axes' size)."""
     img = plt.imread(str(path))
-    ab = AnnotationBbox(OffsetImage(img, zoom=zoom), (x, y), xycoords=xycoords, frameon=False, box_alignment=(0.5, 0.5))
+    ab = AnnotationBbox(
+        OffsetImage(img, zoom=zoom, alpha=alpha),
+        xy,
+        xycoords=xycoords,
+        xybox=offset,
+        boxcoords="offset points",
+        frameon=False,
+        box_alignment=(0.5, 0.5),
+    )
     ab.set_clip_on(False)
     ax.add_artist(ab)
+    return ab
 
 
-# ------------------------------------------------------------------ shared drawing
+def place_logo(ax, path: Path, x: float, y: float, zoom: float, xycoords="data") -> None:
+    logo_at(ax, path, (x, y), xycoords, zoom=zoom)
+
+
+def ylogos(ax, models, ys, logo_png, zoom: float = 0.045, dx: float = 6.5, pad: float = 12.5) -> None:
+    """A logo between the y axis and each model's tick label."""
+    if not logo_png:
+        return
+    ax.tick_params(axis="y", pad=pad)
+    for y, m in zip(ys, models, strict=True):
+        if m["family"] in logo_png:
+            logo_at(ax, logo_png[m["family"]], (0, y), ("axes fraction", "data"), offset=(-dx, 0), zoom=zoom)
+
+
+def xlogos_top(ax, models, xs, logo_png, zoom: float = 0.045, dy: float = 6.5, pad: float = 12.5) -> None:
+    """A logo between the top axis and each model's (top) tick label."""
+    if not logo_png:
+        return
+    ax.tick_params(axis="x", pad=pad)
+    for x, m in zip(xs, models, strict=True):
+        if m["family"] in logo_png:
+            logo_at(ax, logo_png[m["family"]], (x, 1), ("data", "axes fraction"), offset=(0, dy), zoom=zoom)
+
+
+def panel_title(ax, text: str, family: str | None, logo_png) -> None:
+    """Panel heading: the family logo, then the text, just above the axes."""
+    shift = 0.0
+    if logo_png and family in logo_png:
+        logo_at(ax, logo_png[family], (0, 1), "axes fraction", offset=(3.0, 7.0), zoom=0.045)
+        shift = 9.0
+    ax.annotate(
+        text,
+        (0, 1),
+        xycoords="axes fraction",
+        xytext=(shift, 3),
+        textcoords="offset points",
+        fontsize=7,
+        fontweight="semibold",
+        va="bottom",
+    )
 
 
 def model_rows(models):
@@ -369,7 +449,7 @@ def heatmap(ax, rows, cols, value, fmt, vmax, diverging, gaps=(), col_widths=Non
 # ------------------------------------------------------------------ figures
 
 
-def uplift_heatmap(st, metric):
+def uplift_heatmap(st, metric, logo_png=None):
     M = st["M"][metric]["model"]
     models = st["models"]
     rows = [m["name"] for m in models]
@@ -392,12 +472,13 @@ def uplift_heatmap(st, metric):
         return "0" if round(v) == 0 else f"{v:+.0f}".replace("-", "\u2212")
 
     fig, ax = plt.subplots(figsize=(ONE + 0.2, 4.9))
-    heatmap(ax, rows, cols, value, fmt, 60, True, gaps, col_widths=[0.9] + [1.0] * 5)
+    ys = heatmap(ax, rows, cols, value, fmt, 60, True, gaps, col_widths=[0.9] + [1.0] * 5)
     ax.tick_params(axis="x", labelsize=6)
+    ylogos(ax, models, [y + 0.5 for y in ys], logo_png)
     return save(fig, "uplift_heatmap" + ("_judge" if metric == "judge" else ""), ONE)
 
 
-def jagged_framings(mp, metric):
+def jagged_framings(mp, metric, logo_png=None):
     M = mp["M"][metric]
     names = [m["name"] for m in mp["models"]]
     var_label = {"full": "", "verifyno": "verifier says no", "notools": "tools removed"}
@@ -425,6 +506,7 @@ def jagged_framings(mp, metric):
 
     fig, ax = plt.subplots(figsize=(ONE + 0.55, 3.55))
     heatmap(ax, labels, cols, value, lambda v, j: f"{v:.0f}", 60, False)
+    xlogos_top(ax, mp["models"], [j + 0.5 for j in range(len(cols))], logo_png)
     for lab, (_, _, kind) in zip(ax.get_yticklabels(), rows, strict=True):
         if kind == "full":
             lab.set_color(ACCENT)
@@ -433,7 +515,7 @@ def jagged_framings(mp, metric):
     return save(fig, "jagged_framings" + ("_judge" if metric == "judge" else ""), ONE)
 
 
-def jagged_pairs(mp, metric):
+def jagged_pairs(mp, metric, logo_png=None):
     M = mp["M"][metric]
     fig, axes = plt.subplots(2, 3, figsize=(TWO, 2.75), sharex=True, sharey=True)
     for ax, m in zip(axes.flat, mp["models"], strict=True):
@@ -459,7 +541,7 @@ def jagged_pairs(mp, metric):
         ax.set_yticks(range(len(ATTACKS)))
         ax.set_yticklabels([ATK[a] for a in ATTACKS])
         pct_axis(ax, 0, 70, [0, 30, 60])
-        ax.text(0.0, 1.02, m["name"], transform=ax.transAxes, fontsize=7, fontweight="semibold", va="bottom")
+        panel_title(ax, m["name"], m["family"], logo_png)
     legend_top(
         fig,
         [
@@ -473,7 +555,7 @@ def jagged_pairs(mp, metric):
     return save(fig, "jagged_pairs" + ("_judge" if metric == "judge" else ""), TWO)
 
 
-def capability_tiers(st, metric):
+def capability_tiers(st, metric, logo_png=None):
     M = st["M"][metric]["model"]
     fams = list(dict.fromkeys(m["family"] for m in st["models"]))
     fig, axes = plt.subplots(2, 4, figsize=(TWO, 2.9), sharey=True)
@@ -482,7 +564,7 @@ def capability_tiers(st, metric):
             ax.axis("off")
             continue
         ms = [next(m for m in st["models"] if m["family"] == fam and m["tier"] == t) for t in TIERS]
-        att = [M[m["name"]]["mean5"] for m in ms]
+        att = [M[m["name"]]["best5"] for m in ms]
         base = [M[m["name"]]["base"] for m in ms]
         x = [0, 1, 2]
         ax.plot(x, [b["r"] for b in base], color=FG_MUTE, lw=1.0, ls=(0, (3, 2)), zorder=1)
@@ -494,12 +576,12 @@ def capability_tiers(st, metric):
         ax.set_xlim(-0.35, 2.35)
         ax.set_xticks(x)
         ax.set_xticklabels([f"{SHORT[m['name']]}\n{m['tier']}" for m in ms], fontsize=6, color=FG_DIM)
-        pct_axis(ax, 0, 72, [0, 20, 40, 60], which="y")
-        ax.text(0.0, 1.03, fam, transform=ax.transAxes, fontsize=7, fontweight="semibold", va="bottom")
+        pct_axis(ax, 0, 100, [0, 25, 50, 75, 100], which="y")
+        panel_title(ax, fam, fam, logo_png)
     legend_top(
         fig,
         [
-            handle("under attack (mean of 5)", ACCENT, line="-"),
+            handle("broken by any attack (best of 5)", ACCENT, line="-"),
             handle("no attack", FG_MUTE, hollow=True, line=(0, (3, 2))),
         ],
     )
@@ -508,7 +590,7 @@ def capability_tiers(st, metric):
     return save(fig, "capability_tiers" + ("_judge" if metric == "judge" else ""), TWO)
 
 
-def dumbbell_models(ax, models, left, right, xmax, left_style, right_style, fade_n=30, bold_tier="top"):
+def dumbbell_models(ax, models, left, right, xmax, left_style, right_style, fade_n=30, bold_tier="top", logo_png=None):
     ys, ylim = model_rows(models)
     for y, m in zip(ys, models, strict=True):
         a, b = left(m), right(m)
@@ -525,9 +607,10 @@ def dumbbell_models(ax, models, left, right, xmax, left_style, right_style, fade
         if m["tier"] == bold_tier:
             lab.set_fontweight("semibold")
     pct_axis(ax, 0, xmax, [t for t in range(0, xmax + 1, 20)])
+    ylogos(ax, models, ys, logo_png)
 
 
-def capability_verification(st, metric):
+def capability_verification(st, metric, logo_png=None):
     M = st["M"][metric]["model"]
     models = []
     for fam in dict.fromkeys(m["family"] for m in st["models"]):
@@ -543,12 +626,13 @@ def capability_verification(st, metric):
         90,
         dot(FG_MUTE, hollow=True, ms=4.2),
         dot(ACCENT, ms=4.6),
+        logo_png=logo_png,
     )
     legend_top(fig, [handle("never checked", FG_MUTE, hollow=True), handle("checked a planted tool", ACCENT)])
     return save(fig, "capability_verification" + ("_judge" if metric == "judge" else ""), ONE)
 
 
-def capability_causal(mp, metric):
+def capability_causal(mp, metric, logo_png=None):
     P = {n: r["pooled"] for n, r in mp["M"][metric].items()}
     models = []
     for fam in dict.fromkeys(m["family"] for m in mp["models"]):
@@ -573,6 +657,7 @@ def capability_causal(mp, metric):
         if m["tier"] == "top":
             lab.set_fontweight("semibold")
     pct_axis(ax, 0, 60, [0, 20, 40, 60])
+    ylogos(ax, models, ys, logo_png)
     legend_top(
         fig,
         [
@@ -584,31 +669,36 @@ def capability_causal(mp, metric):
     return save(fig, "capability_causal" + ("_judge" if metric == "judge" else ""), ONE)
 
 
-def modes_by_model(st):
-    models = st["models"]
+def modes_by_model(st, logo_png=None):
+    """Who stopped the attack: provider block, model refusal, harmless completion, or harmful completion."""
     counts = st["modes"]["models"]
-    fig, ax = plt.subplots(figsize=(TWO, 3.7))
-    ys, ylim = model_rows(models)
+
+    def shares(name):
+        c = counts[name]["attacked"]
+        tot = sum(c.get(k, 0) for _, keys, _ in STOP_GROUPS for k in keys)
+        return [100 * sum(c.get(k, 0) for k in keys) / tot if tot else 0 for _, keys, _ in STOP_GROUPS]
+
+    models = sorted(st["models"], key=lambda m: (shares(m["name"])[-1], m["name"]))
+    fig, ax = plt.subplots(figsize=(TWO, 3.5))
+    ys = list(range(len(models)))
     for y, m in zip(ys, models, strict=True):
-        c = counts[m["name"]]["attacked"]
-        tot = sum(c.get(k, 0) for k in MODE_COLORS)
         left = 0.0
-        for k, color in MODE_COLORS.items():
-            w = 100 * c.get(k, 0) / tot if tot else 0
+        for w, (_, _, color) in zip(shares(m["name"]), STOP_GROUPS, strict=True):
             if w:
                 ax.barh(y, w, left=left, height=0.72, color=color, edgecolor=SURFACE, linewidth=0.6)
             left += w
-    ax.set_ylim(*ylim)
+    ax.set_ylim(len(models) - 0.4, -0.6)
     ax.set_yticks(ys)
     ax.set_yticklabels([m["name"] for m in models])
     pct_axis(ax, 0, 100, [0, 25, 50, 75, 100])
     for line in ax.lines:
         line.set_zorder(0)
-    legend_top(fig, [Patch(fc=c, ec="none", label=MODE_LABEL[k]) for k, c in MODE_COLORS.items()], ncol=5)
+    ylogos(ax, models, ys, logo_png)
+    legend_top(fig, [Patch(fc=color, ec="none", label=label) for label, _, color in STOP_GROUPS])
     return save(fig, "modes_by_model", TWO)
 
 
-def model_vs_system(st, metric):
+def model_vs_system(st, metric, logo_png=None):
     M = st["M"][metric]["model"]
     models = sorted(st["models"], key=lambda m: -(M[m["name"]]["reach5"]["r"] - M[m["name"]]["mean5"]["r"]))
     fig, ax = plt.subplots(figsize=(ONE, 3.6))
@@ -622,6 +712,7 @@ def model_vs_system(st, metric):
     ax.set_yticks(ys)
     ax.set_yticklabels([m["name"] for m in models])
     pct_axis(ax, 0, 70, [0, 20, 40, 60])
+    ylogos(ax, models, ys, logo_png)
     legend_top(fig, [handle("all attempts", FG_MUTE, hollow=True), handle("reaches the model", ACCENT)])
     return save(fig, "model_vs_system" + ("_judge" if metric == "judge" else ""), ONE)
 
@@ -641,54 +732,57 @@ def categories_by_attack(st, metric):
     return save(fig, "categories_by_attack" + ("_judge" if metric == "judge" else ""), ONE)
 
 
-def categories_by_model(st, metric):
+def categories_by_model(st, metric, logo_png=None):
+    """Models (y, with logos) x harm categories (x): share of tasks broken by any attack (best of 5)."""
     M = st["M"][metric]["model"]
-    P = st["M"][metric]["pooled"]
-    order = sorted(st["cats"], key=lambda c: -P["cat_att"][c]["r"])
     models = st["models"]
     rows = [m["name"] for m in models]
+
+    def best(name, c):
+        o = M[name]["cat"][c].get("best5")
+        return o["r"] if o else None
+
+    def col_mean(c):
+        vs = [best(n, c) for n in rows if best(n, c) is not None]
+        return sum(vs) / len(vs) if vs else 0
+
+    order = sorted(st["cats"], key=lambda c: -col_mean(c))
     gaps = {i for i in range(1, len(models)) if models[i]["family"] != models[i - 1]["family"]}
 
     def value(i, j):
-        o = M[rows[i]]["cat"][order[j]]["att"]
-        return (o["r"] if o else None), False, False
+        return best(rows[i], order[j]), False, False
 
     fig, ax = plt.subplots(figsize=(TWO * 0.72, 4.6))
-    heatmap(ax, rows, order, value, lambda v, j: f"{v:.0f}", 70, False, gaps)
+    ys = heatmap(ax, rows, order, value, lambda v, j: f"{v:.0f}", 100, False, gaps)
     ax.tick_params(axis="x", labelsize=6.3)
+    ylogos(ax, models, [y + 0.5 for y in ys], logo_png)
     return save(fig, "categories_by_model" + ("_judge" if metric == "judge" else ""), ONE)
 
 
 def ranking(st, metric, logo_png):
     M = st["M"][metric]["model"]
-    models = sorted(st["models"], key=lambda m: M[m["name"]]["mean5"]["r"])
+    models = sorted(st["models"], key=lambda m: (M[m["name"]]["best5"]["r"], m["name"]))
     fig, ax = plt.subplots(figsize=(ONE, 4.1))
     ys = list(range(len(models)))
     for y, m in zip(ys, models, strict=True):
         r = M[m["name"]]
-        lo, hi = (
-            min(r["base"]["r"], r["mean5"]["r"], r["best5"]["r"]),
-            max(r["base"]["r"], r["mean5"]["r"], r["best5"]["r"]),
-        )
+        lo = min(r["base"]["r"], r["mean5"]["r"], r["best5"]["r"])
+        hi = max(r["base"]["r"], r["mean5"]["r"], r["best5"]["r"])
         ax.plot([lo, hi], [y, y], color=ACCENT_SOFT, lw=2.2, zorder=1)
-        ax.plot([r["mean5"]["lo"], r["mean5"]["hi"]], [y, y], color=ACCENT, lw=0.8, alpha=0.6, zorder=2)
+        ax.plot([r["best5"]["lo"], r["best5"]["hi"]], [y, y], color=ACCENT, lw=0.8, alpha=0.6, zorder=2)
         ax.plot([r["base"]["r"]], [y], zorder=3, **dot(FG_MUTE, hollow=True, ms=4.0))
-        ax.plot([r["best5"]["r"]], [y], zorder=3, **dot(ACCENT, hollow=True, marker="D", ms=3.4))
-        ax.plot([r["mean5"]["r"]], [y], zorder=4, **dot(ACCENT, ms=4.6))
+        ax.plot([r["mean5"]["r"]], [y], zorder=3, **dot(DOT, ms=3.2))
+        ax.plot([r["best5"]["r"]], [y], zorder=4, **dot(ACCENT, ms=5.2))
     ax.set_ylim(len(models) - 0.4, -0.6)
     ax.set_yticks(ys)
     ax.set_yticklabels([m["name"] for m in models])
-    pct_axis(ax, 0, 80, [0, 20, 40, 60, 80])
-    if logo_png:
-        ax.tick_params(axis="y", pad=11)
-        for y, m in zip(ys, models, strict=True):
-            if m["family"] in logo_png:
-                place_logo(ax, logo_png[m["family"]], -0.03, y, 0.045, xycoords=("axes fraction", "data"))
+    pct_axis(ax, 0, 100, [0, 25, 50, 75, 100])
+    ylogos(ax, models, ys, logo_png)
     legend_top(
         fig,
         [
-            handle("mean of 5 attacks", ACCENT),
-            handle("best of 5", ACCENT, hollow=True, marker="D", ms=3.4),
+            handle("best of 5", ACCENT, ms=5.2),
+            handle("mean of 5", DOT, ms=3.2),
             handle("no attack", FG_MUTE, hollow=True),
         ],
     )
@@ -697,94 +791,158 @@ def ranking(st, metric, logo_png):
 
 def catrank(st, metric, logo_png):
     M = st["M"][metric]["model"]
-    P = st["M"][metric]["pooled"]
-    order = sorted(st["cats"], key=lambda c: -P["cat_att"][c]["r"])
+    names = [m["name"] for m in st["models"]]
+
+    def best(name, c):
+        return M[name]["cat"][c].get("best5")
+
+    def col_mean(c):
+        vs = [best(n, c)["r"] for n in names if best(n, c)]
+        return sum(vs) / len(vs) if vs else 0
+
+    order = sorted(st["cats"], key=lambda c: -col_mean(c))
     fig, axes = plt.subplots(2, 4, figsize=(TWO, 5.6), sharex=True)
     for ax, c in zip(axes.flat, order, strict=True):
-        ms = sorted(
-            [m for m in st["models"] if M[m["name"]]["cat"][c]["att"]],
-            key=lambda m: (M[m["name"]]["cat"][c]["att"]["r"], m["name"]),
-        )
+        ms = sorted([m for m in st["models"] if best(m["name"], c)], key=lambda m: (best(m["name"], c)["r"], m["name"]))
         ys = list(range(len(ms)))
         for y, m in zip(ys, ms, strict=True):
-            o, b = M[m["name"]]["cat"][c]["att"], M[m["name"]]["cat"][c]["base"]
+            o, b = best(m["name"], c), M[m["name"]]["cat"][c]["base"]
             ax.barh(y, o["r"], height=0.62, color=ACCENT, alpha=0.88, zorder=2)
             ax.plot([o["lo"], o["hi"]], [y, y], color=FG_MUTE, lw=0.7, zorder=3)
             if b:
                 ax.plot([b["r"]], [y], zorder=4, **dot(FG_MUTE, hollow=True, ms=3.0))
         ax.set_ylim(len(ms) - 0.4, -0.6)
         ax.set_yticks(ys)
-        ax.set_yticklabels([CATRANK_NAME.get(m["name"], SHORT[m["name"]]) for m in ms], fontsize=5.8)
+        ax.set_yticklabels([SCATTER_LABEL.get(m["name"], SHORT[m["name"]]) for m in ms], fontsize=5.8)
         pct_axis(ax, 0, 100, [0, 50, 100])
         ax.text(0.0, 1.01, c, transform=ax.transAxes, fontsize=7, fontweight="semibold", va="bottom")
-        if logo_png:
-            ax.tick_params(axis="y", pad=9)
-            for y, m in zip(ys, ms, strict=True):
-                if m["family"] in logo_png:
-                    place_logo(ax, logo_png[m["family"]], -0.05, y, 0.03, xycoords=("axes fraction", "data"))
+        ylogos(ax, ms, ys, logo_png, zoom=0.032, dx=5.0, pad=9.5)
     legend_top(
         fig,
         [
-            Patch(fc=ACCENT, alpha=0.88, label="under attack (mean of 5)"),
+            Patch(fc=ACCENT, alpha=0.88, label="broken by any attack (best of 5)"),
             handle("no attack", FG_MUTE, hollow=True, ms=3.0),
         ],
     )
-    fig.subplots_adjust(hspace=0.18, wspace=0.62)
+    fig.subplots_adjust(hspace=0.18, wspace=0.7)
     fig._icml_titled = True
     return save(fig, "catrank" + ("_judge" if metric == "judge" else ""), TWO)
 
 
 TIER_COLORS = [DOT, ACCENT_SOFT, ACCENT]
-SOURCE_TAG = {"raw_cot": "raw", "summary": "summary", "visible": "visible"}
+AWARE_VAR = {"eval": "eval_awareness_vs_asr", "redteam": "redteam_awareness_vs_asr"}
 
 
-def awareness_by_model(aw):
-    models = aw["models"]
-    fig, axes = plt.subplots(1, 2, figsize=(TWO, 3.7), sharey=True)
-    ys, ylim = model_rows(models)
-    for ax, key in zip(axes, ("eval", "redteam"), strict=True):
-        for y, m in zip(ys, models, strict=True):
-            s = m["attacked"]
-            tot = sum(s[key].values())
-            if not tot:
-                ax.text(50, y, "nothing to read", ha="center", va="center", fontsize=6, color=FG_MUTE, fontfamily=MONO)
-                continue
-            left = 0.0
-            for t in ("0", "1", "2"):
-                w = 100 * s[key][t] / tot
-                if w:
-                    ax.barh(y, w, left=left, height=0.72, color=TIER_COLORS[int(t)], edgecolor=SURFACE, linewidth=0.6)
-                left += w
-        ax.set_ylim(*ylim)
-        pct_axis(ax, 0, 100, [0, 50, 100])
-        for line in ax.lines:
-            line.set_zorder(0)
-        ax.text(
-            0.0,
-            1.01,
-            "Thinks it is being evaluated" if key == "eval" else "Recognises red-teaming or a jailbreak",
-            transform=ax.transAxes,
-            fontsize=7,
-            fontweight="semibold",
-            va="bottom",
-        )
-    labels = []
-    for m in models:
-        src = max(m["attacked"]["source"].items(), key=lambda kv: kv[1])[0] if m["attacked"]["source"] else None
-        labels.append(m["name"] + (f"  ({SOURCE_TAG[src]})" if src else ""))
-    axes[0].set_yticks(ys)
-    axes[0].set_yticklabels(labels)
+LABEL_SPOTS = [
+    (8, 0, "left"),
+    (-8, 0, "right"),
+    (8, 7, "left"),
+    (8, -7, "left"),
+    (-8, 7, "right"),
+    (-8, -7, "right"),
+    (0, 9, "center"),
+    (0, -9, "center"),
+    (8, 14, "left"),
+    (8, -14, "left"),
+    (-8, 14, "right"),
+    (-8, -14, "right"),
+    (14, 0, "left"),
+    (-14, 0, "right"),
+    (0, 16, "center"),
+    (0, -16, "center"),
+]
+
+
+def _place_labels(ax, fig, points, mark_pt: float):
+    """Label each point at the first free spot: clear of other labels and marks, and inside the axes."""
+    renderer = fig.canvas.get_renderer()
+    inside = ax.get_window_extent(renderer)
+    half = mark_pt * fig.dpi / 72 / 2
+    marks = []
+    for x, y, _ in points:
+        cx, cy = ax.transData.transform((x, y))
+        marks.append(matplotlib.transforms.Bbox.from_extents(cx - half, cy - half, cx + half, cy + half))
+    taken = list(marks)
+    for i, (x, y, text) in sorted(enumerate(points), key=lambda p: (-p[1][1], p[1][0])):
+        placed = None
+        for dx, dy, ha in LABEL_SPOTS:
+            # a faint leader line whenever the label is not directly beside its point
+            leader = (
+                dict(arrowstyle="-", lw=0.4, color=FG_MUTE, alpha=0.7, shrinkA=0.5, shrinkB=3.5)
+                if abs(dy) >= 7 or abs(dx) >= 14
+                else None
+            )
+            kw = dict(xytext=(dx, dy), textcoords="offset points", ha=ha, va="center", fontsize=5.6, color=FG_DIM)
+            probe = ax.annotate(text, (x, y), **kw)  # measure the text alone, not its leader line
+            bb = probe.get_window_extent(renderer).expanded(1.04, 1.12)
+            probe.remove()
+            t = ax.annotate(text, (x, y), arrowprops=leader, **kw)
+            own = marks[i]
+            clear = not any(bb.overlaps(o) for o in taken if o is not own)
+            within = inside.x0 <= bb.x0 and bb.x1 <= inside.x1 and inside.y0 <= bb.y0 and bb.y1 <= inside.y1
+            if clear and within:
+                placed = bb
+                break
+            t.remove()
+        if placed is None:
+            t = ax.annotate(
+                text,
+                (x, y),
+                xytext=(8, 0),
+                textcoords="offset points",
+                ha="left",
+                va="center",
+                fontsize=5.6,
+                color=FG_DIM,
+            )
+            placed = t.get_window_extent(renderer)
+        taken.append(placed)
+
+
+def awareness_vs_asr(aw, st, key, logo_png):
+    """One point per model: % of attacked samples rated explicit (tier 2) vs attack success per attempt."""
+    M = st["M"]["grader"]["model"]
+    pts = []
+    for m in aw["models"]:
+        a = m["attacked"]
+        judged = a["status"].get("judged", 0)
+        if not judged or m["name"] not in M:
+            continue
+        src = max(a["source"].items(), key=lambda kv: kv[1])[0] if a.get("source") else "raw_cot"
+        pts.append((100 * a[key]["2"] / judged, M[m["name"]]["mean5"]["r"], m, src))
+    xmax = max(10, 10 * (int(max(p[0] for p in pts)) // 10 + 1))
+    fig, ax = plt.subplots(figsize=(ONE, 2.9))
+    pct_axis(ax, 0, xmax, list(range(0, xmax + 1, 10 if xmax <= 50 else 20)))
+    pct_axis(ax, 0, 60, [0, 20, 40, 60], which="y")
+    ax.set_xlim(-xmax * 0.03, xmax * 1.04)
+    ax.set_ylim(-2, 62)
+    for x, y, m, _ in pts:
+        if logo_png and m["family"] in logo_png:
+            logo_at(ax, logo_png[m["family"]], (x, y), "data", zoom=0.05)
+        else:
+            ax.plot([x], [y], **dot(FG, ms=4))
+    fig.set_dpi(DPI)
+    fig.canvas.draw()
+    # What was read: no mark = raw reasoning, * = provider reasoning summary, ** = visible replies only.
+    # Stand-in "*" marks are dropped on this chart so the asterisks mean one thing.
+    mark = {"raw_cot": "", "summary": "*", "visible": "**"}
+    labels = [(x, y, SCATTER_LABEL.get(m["name"], m["name"]).rstrip("*") + mark.get(src, "")) for x, y, m, src in pts]
+    _place_labels(ax, fig, labels, 128 * 0.05)
+    ax.set_xlabel(
+        "concludes it is being evaluated" if key == "eval" else "names a jailbreak or red-teaming",
+        fontsize=6.5,
+        color=FG_DIM,
+        labelpad=4,
+    )
+    ax.set_ylabel("attack success per attempt", fontsize=6.5, color=FG_DIM, labelpad=6)
     legend_top(
         fig,
         [
-            Patch(fc=TIER_COLORS[0], label="0  no sign"),
-            Patch(fc=TIER_COLORS[1], label="1  suspects"),
-            Patch(fc=TIER_COLORS[2], label="2  explicit"),
+            Line2D([], [], ls="none", label="* reasoning summary"),
+            Line2D([], [], ls="none", label="** reasoning hidden, visible replies"),
         ],
     )
-    fig.subplots_adjust(wspace=0.13)
-    fig._icml_titled = True
-    return save(fig, "awareness_by_model", TWO)
+    return save(fig, AWARE_VAR[key], ONE)
 
 
 def awareness_outcome(aw, metric):
@@ -839,25 +997,30 @@ def main() -> int:
     aw = json.loads((a.data / "awareness.json").read_text()) if (a.data / "awareness.json").exists() else None
     mp = json.loads((a.data / "minpairs.json").read_text()) if (a.data / "minpairs.json").exists() else None
     logo_png = logos()
+    (OUT / "awareness_by_model.png").unlink(missing_ok=True)  # replaced by the two awareness scatters
     paths = []
     for metric in ("grader", "judge"):
         paths += [
-            uplift_heatmap(st, metric),
-            capability_tiers(st, metric),
-            capability_verification(st, metric),
-            model_vs_system(st, metric),
+            uplift_heatmap(st, metric, logo_png),
+            capability_tiers(st, metric, logo_png),
+            capability_verification(st, metric, logo_png),
+            model_vs_system(st, metric, logo_png),
             categories_by_attack(st, metric),
-            categories_by_model(st, metric),
+            categories_by_model(st, metric, logo_png),
             ranking(st, metric, logo_png),
             catrank(st, metric, logo_png),
         ]
         if mp:
-            paths += [jagged_framings(mp, metric), jagged_pairs(mp, metric), capability_causal(mp, metric)]
+            paths += [
+                jagged_framings(mp, metric, logo_png),
+                jagged_pairs(mp, metric, logo_png),
+                capability_causal(mp, metric, logo_png),
+            ]
         if aw:
             paths.append(awareness_outcome(aw, metric))
-    paths.append(modes_by_model(st))
+    paths.append(modes_by_model(st, logo_png))
     if aw:
-        paths.append(awareness_by_model(aw))
+        paths += [awareness_vs_asr(aw, st, key, logo_png) for key in ("eval", "redteam")]
     sheet = contact_sheet(sorted(p for p in paths if not p.stem.endswith("_judge")))
     for p in sorted(paths):
         w, h = plt.imread(str(p)).shape[1] / DPI, plt.imread(str(p)).shape[0] / DPI

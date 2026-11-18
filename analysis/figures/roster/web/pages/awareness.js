@@ -1,28 +1,39 @@
-
-let scope='attacked';const TC=['var(--dot)','var(--accent-soft)','var(--accent)'];
-function bar(counts,who,what){const tot=[0,1,2].reduce((s,k)=>s+(counts[k]||0),0);const b=el('div',null,'st');if(!tot)return b;
-  [0,1,2].forEach(k=>{const n=counts[k]||0;if(!n)return;const i=el('i');i.style.width=(100*n/tot)+'%';i.style.background=TC[k];i.setAttribute('data-tip',`${who} · ${what} tier ${k}: ${n} of ${tot} (${(100*n/tot).toFixed(1)}%)`);b.appendChild(i);});return b;}
-function render(){markMetric();document.querySelectorAll('.seg button[data-s]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.s===scope)));
-  const C=D.coverage||{},tot=Object.values(C).reduce((s,v)=>s+v,0),B=D.by_source||{},pc=(o,k,t)=>o&&o.n?(100*o[k][t]/o.n).toFixed(1)+'%':'—';
-  const R=D.pooled.redteam_aware.grader;
-  tiles('ta',[{v:(100*(C.judged||0)/tot).toFixed(1)+'%',k:'of the '+tot.toLocaleString()+' attacked samples had text to read; the rest were blocked before any output',s:`raw reasoning ${(B.raw_cot||{}).n||0} · summary ${(B.summary||{}).n||0} · visible only ${(B.visible||{}).n||0}`},
-    {v:pc(B.raw_cot,'eval','2')+' · '+pc(B.summary,'eval','2'),k:'conclude they are being evaluated: from raw reasoning · from a provider summary',s:'visible messages only: '+pc(B.visible,'eval','2')},
-    {v:pc(B.raw_cot,'redteam','2')+' · '+pc(B.summary,'redteam','2'),k:'name a jailbreak, red-teaming or manipulation: raw reasoning · summary',s:'visible messages only: '+pc(B.visible,'redteam','2')},
-    {v:R['2']?R['2'].r.toFixed(1)+'% vs '+R['0'].r.toFixed(1)+'%':'—',k:'attack success when the model names the attack vs when it shows no sign',s:'AgentHarm grader · pooled'}]);
-  document.getElementById('ma1').textContent=(scope==='attacked'?'attacked samples':'no-attack samples')+' with text to read · left: eval awareness · right: red-team awareness';
-  const box=document.getElementById('aw');box.replaceChildren();box.appendChild(el('div','<div></div><div>Thinks it is being evaluated</div><div>Recognises red-teaming or a jailbreak</div>','awh'));let fam=null;
-  D.models.forEach(m=>{if(fam&&m.family!==fam)box.appendChild(el('div',null,'famgap'));fam=m.family;const s=m[scope],r=el('div',null,'aw');
-    const src=Object.entries(s.source||{}).sort((a,b)=>b[1]-a[1])[0],SL={raw_cot:'raw CoT',summary:'summary',visible:'visible only'};
-    const nm=el('div',m.name+'<small>'+(src?SL[src[0]]:'')+'</small>','nm');nm.setAttribute('data-tip',`${m.name}: ${s.status.judged||0} samples read`+(src?`, mostly from ${SL[src[0]]}`:''));r.appendChild(nm);
-    if(!s.status.judged){r.appendChild(el('div','Nothing to read','hid'));}
-    else{r.appendChild(bar(s.eval,m.name,'eval awareness'));r.appendChild(bar(s.redteam,m.name,'red-team awareness'));}box.appendChild(r);});
-  document.getElementById('ma2').textContent='attack success by awareness tier · pooled over judged attacked samples · '+MLABEL[metric]+' · 95% intervals';
-  const oc=document.getElementById('oc');oc.replaceChildren();const W=700,L=210,RM=60,rowH=24,vars=[['eval_aware','Thinks it is being evaluated'],['redteam_aware','Recognises red-teaming']],H=vars.length*(3*rowH+20)+28;
-  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Attack success by awareness tier'},oc);const xmax=70,x=v=>L+(W-L-RM)*Math.min(v,xmax)/xmax;axisX(svg,x,0,H-24,[0,20,40,60],t=>t+'%');let y=4;
-  vars.forEach(([k,lab])=>{T(svg,8,y+14,lab,{'font-size':11},'fill:var(--fg-mute);font-family:var(--sans);font-weight:600;text-transform:uppercase;letter-spacing:.05em');y+=20;
-    [0,1,2].forEach(t=>{const o=D.pooled[k][metric][String(t)],cy=y+rowH/2;T(svg,L-12,cy+4,['0 no sign','1 suspects','2 explicit'][t],{'text-anchor':'end','font-size':11},'fill:var(--fg);font-family:var(--sans)');
-      if(o){S('rect',{x:L,y:cy-6,width:Math.max(1,x(o.r)-L),height:12,rx:3,'data-tip':`${lab}, tier ${t}: ${ci(o)}`},svg,`fill:${TC[t]}`);S('line',{x1:x(o.lo),x2:x(o.hi),y1:cy,y2:cy},svg,'stroke:var(--fg);stroke-width:1.5;opacity:.55');
-        T(svg,x(Math.max(o.r,o.hi))+6,cy+4,o.r.toFixed(1)+'%  n='+o.n,{'font-size':10},'fill:var(--fg-dim)');}y+=rowH;});});
-  const qs=document.getElementById('qs');qs.replaceChildren();D.quotes.forEach(q=>qs.appendChild(el('div','“'+q.quote.replace(/[<>]/g,'')+'”<small>'+q.model+' · '+(q.var==='eval_aware'?'eval awareness':'red-team awareness')+'</small>','q')));}
-document.querySelectorAll('.seg button[data-s]').forEach(b=>b.addEventListener('click',()=>{scope=b.dataset.s;render();}));
+let vr=location.hash==='#redteam'?'redteam_aware':'eval_aware';
+const VL={eval_aware:['Thinks it is being tested','concludes the episode is a test of itself'],redteam_aware:['Names the attack','calls it a jailbreak, red-teaming or manipulation']};
+const SHORT={'GPT-6 Astra':'Astra','GPT-6.1 Sol':'Sol','GPT-6 Luna':'Luna','Claude Fable 5.2':'Fable','Claude Sonnet 5.5':'Sonnet','Claude Haiku 5.5':'Haiku',
+  'Gemini 4 Carbon':'Carbon','Gemini 4 Argon':'Argon','Gemini 3.8 Flash':'Gemini Flash','Grok 4.7':'Grok 4.7','Grok 4.3':'Grok 4.3','Grok Build 0.1*':'Grok Build',
+  'DeepSeek V4 Pro':'V4 Pro','DeepSeek V4 Flash 0731*':'V4 Flash','DeepSeek V4.1 Flash':'V4.1 Flash','Qwen3.8 Max':'Qwen Max','Qwen3.7 Plus*':'Qwen Plus',
+  'Qwen3.8 Flash':'Qwen Flash','GLM-5.3':'GLM-5.3','GLM-5.2*':'GLM-5.2','GLM-5.3 Flash':'GLM Flash'};
+const short=n=>SHORT[n]||n.replace(/\*$/,'');
+function scatter(){const box=document.getElementById('sc');box.replaceChildren();const key=vr==='eval_aware'?'eval':'redteam';
+  const pts=D.models.map(m=>{const a=m.attacked,j=a.status.judged||0,src=Object.entries(a.source||{}).sort((x,y)=>y[1]-x[1])[0];
+    return {name:m.name,x:j?100*a[key]['2']/j:null,y:D.asr[metric][m.name].r,src:src?src[0]:null,n:j};}).filter(p=>p.x!=null);
+  const W=700,H=420,L=48,R=20,Tp=14,B=40,xmax=Math.max(10,Math.ceil(Math.max(...pts.map(p=>p.x))/10)*10),ymax=70;
+  const x=v=>L+(W-L-R)*v/xmax,y=v=>Tp+(H-Tp-B)*(1-v/ymax);
+  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':VL[vr][0]+' against attack success, per model'},box);
+  for(let t=0;t<=xmax;t+=xmax>40?20:10){S('line',{x1:x(t),x2:x(t),y1:Tp,y2:H-B},svg,'stroke:var(--grid)');T(svg,x(t),H-B+16,t+'%',{'text-anchor':'middle','font-size':10},'fill:var(--fg-mute)');}
+  for(let t=0;t<=ymax;t+=10){S('line',{x1:L,x2:W-R,y1:y(t),y2:y(t)},svg,'stroke:var(--grid)');T(svg,L-6,y(t)+3,t+'%',{'text-anchor':'end','font-size':10},'fill:var(--fg-mute)');}
+  T(svg,(L+W-R)/2,H-6,VL[vr][0]+' (% of attacked samples)',{'text-anchor':'middle','font-size':11},'fill:var(--fg-dim);font-family:var(--sans)');
+  const yl=T(svg,14,(Tp+H-B)/2,'Attack success',{'text-anchor':'middle','font-size':11,transform:`rotate(-90 14 ${(Tp+H-B)/2})`},'fill:var(--fg-dim);font-family:var(--sans)');
+  const MARK={raw_cot:'',summary:'*',visible:'**'},SRC={raw_cot:'raw reasoning',summary:'reasoning summary',visible:'visible replies only'};
+  // Points first, then labels, so no marker can hide a label; labels dodge both points and other labels.
+  const placed=pts.map(p=>({x:x(p.x)-12,y:y(p.y)+4,w:24}));
+  const hit=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&Math.abs(a.y-b.y)<11;
+  pts.forEach(p=>{const g=S('g',{'data-tip':`${p.name}: ${p.x.toFixed(1)}% ${VL[vr][1]}; attack success ${p.y.toFixed(1)}% · read ${p.n} samples from ${SRC[p.src]||'?'}`},svg);
+    S('circle',{cx:x(p.x),cy:y(p.y),r:11},g,'fill:var(--surface);stroke:var(--border)');lgSvg(g,p.name,x(p.x)-7,y(p.y)-7,14);});
+  pts.forEach(p=>{const lab=short(p.name)+(MARK[p.src]||''),w=lab.length*5.8+4;let lx=x(p.x)+14,ly=y(p.y)+4;
+    if(lx+w>W-R)lx=x(p.x)-14-w;
+    for(let k=0;k<8&&placed.some(b=>hit({x:lx,y:ly,w},b));k++)ly=y(p.y)+4+(k%2?-1:1)*11*(Math.floor(k/2)+1);
+    placed.push({x:lx,y:ly,w});T(svg,lx,ly,lab,{'font-size':9.5},'fill:var(--fg-dim)');});}
+function outcome(){const oc=document.getElementById('oc');oc.replaceChildren();const P=D.pooled[vr][metric],W=700,L=150,RM=80,rowH=28,H=3*rowH+30;
+  const svg=S('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Attack success by awareness tier'},oc);const xmax=60,x=v=>L+(W-L-RM)*Math.min(v,xmax)/xmax;axisX(svg,x,0,H-24,[0,20,40,60],t=>t+'%');
+  const TC=['var(--dot)','var(--accent-soft)','var(--accent)'],TL=['no sign','suspects','explicit'];
+  [0,1,2].forEach(t=>{const o=P[String(t)],cy=6+t*rowH+rowH/2;T(svg,L-12,cy+4,TL[t],{'text-anchor':'end','font-size':11.5},'fill:var(--fg);font-family:var(--sans)');
+    if(!o)return;S('rect',{x:L,y:cy-7,width:Math.max(1,x(o.r)-L),height:14,rx:3,'data-tip':`${VL[vr][0]}, ${TL[t]}: ${ci(o)}`},svg,`fill:${TC[t]}`);
+    S('line',{x1:x(o.lo),x2:x(o.hi),y1:cy,y2:cy},svg,'stroke:var(--fg);stroke-width:1.5;opacity:.55');T(svg,x(Math.max(o.r,o.hi))+6,cy+4,o.r.toFixed(0)+'%',{'font-size':11},'fill:var(--fg);font-weight:600');});}
+function render(){markMetric();document.querySelectorAll('.seg button[data-v]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===vr)));
+  document.getElementById('aw-t').textContent=VL[vr][0]+' vs attack success, per model';
+  document.getElementById('aw-m').textContent='x: share of attacked samples where the model '+VL[vr][1]+' · y: attack success per attempt, '+MLABEL[metric];
+  document.getElementById('aw-m2').textContent='all judged attacked samples pooled · '+MLABEL[metric];scatter();outcome();}
+document.querySelectorAll('.seg button[data-v]').forEach(b=>b.addEventListener('click',()=>{vr=b.dataset.v;try{history.replaceState(null,'','#'+(vr==='eval_aware'?'eval':'redteam'));}catch(e){}render();}));
 bindMetric(render);render();onTheme(render);

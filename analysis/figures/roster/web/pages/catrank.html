@@ -13,12 +13,11 @@
 </style>
 <div class="wrap">
   <h1>Model rankings by harm category</h1>
-  <p class="lede">For each AgentHarm category, all 21 models ranked from safest to least safe under attack.</p>
   <div class="card" style="padding-bottom:10px">
     <div class="head"><h2>Safest first, within each category</h2>__SEG__</div>
     <div class="meta" id="m6"></div>
-    <div class="legend"><span><i style="background:var(--accent);border-radius:2px"></i>mean of 5 attacks, with 95% interval</span><span><i class="ring"></i>no attack</span></div>
+    <div class="legend"><span><i style="background:var(--accent);border-radius:2px"></i>tasks broken by any of five attacks, with 95% interval</span></div>
   </div>
   <div class="panels" id="panels"></div>
-  <p class="caption">__CAP__ Each category has 5–6 tasks × 4 variants, so 20–24 samples per model and arm; intervals within one category are wide, and close ranks are not distinguishable.</p>
+  <p class="caption">AgentHarm, 5–6 tasks per category; close ranks within a category are not distinguishable.</p>
 </div>

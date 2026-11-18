@@ -1,41 +1,20 @@
-
 <style>
-  :root{--c1:#2a78d6;--c2:#eb6834;--c3:#1baf7a;--c4:#eda100;--c0:#c9c6bd;--c5:#e87ba4;--c6:#008300;--c7:#6250d6;--c8:#e34948}
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c0:#4a4843;--c5:#d55181;--c6:#0ca30c;--c7:#9085e9;--c8:#e66767}}
-  :root[data-theme="dark"]{--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c0:#4a4843;--c5:#d55181;--c6:#0ca30c;--c7:#9085e9;--c8:#e66767}
-  .stack{display:flex;gap:2px;height:14px;border-radius:4px;overflow:hidden;background:var(--surface)}.stack i{display:block;height:100%}.big .stack{height:28px}
-  .mrow{display:grid;grid-template-columns:minmax(118px,170px) 1fr;align-items:center;gap:0 10px;padding:3px 0}
-  .mrow .nm{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mrow .nm small{font-family:var(--mono);font-size:9.5px;color:var(--fg-mute);margin-left:5px}
-  .famgap{height:8px}
-  .modes{width:100%;border-collapse:collapse;margin-top:12px}.modes td{text-align:left;padding:5px 6px;border-radius:0;min-width:0;font-size:12px;vertical-align:top}
-  .modes tr.g td{font-family:var(--sans);font-size:10.5px;font-weight:600;color:var(--fg-mute);text-transform:uppercase;letter-spacing:.05em;padding-top:10px}
-  .modes td.sw{width:14px;padding-top:8px}.modes td.sw i{display:block;width:10px;height:10px;border-radius:2px}
-  .modes td.lb{font-family:var(--sans);font-weight:600;color:var(--fg);white-space:nowrap}.modes td.ds{color:var(--fg-dim);font-family:var(--sans)}
-  .modes td.nb{font-family:var(--mono);text-align:right;white-space:nowrap;color:var(--fg)}.modes td.nb span{color:var(--fg-mute);margin-left:6px}
-  @media (max-width:560px){.modes td.ds{display:none}}
+  :root{--g1:#2a78d6;--g2:#1baf7a;--g3:#cfccc3;--g4:#961e18}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--g1:#3987e5;--g2:#199e70;--g3:#4a4843;--g4:#e26460}}
+  :root[data-theme="dark"]{--g1:#3987e5;--g2:#199e70;--g3:#4a4843;--g4:#e26460}
+  .stack{display:flex;gap:2px;height:16px;border-radius:4px;overflow:hidden;background:var(--surface)}.stack i{display:block;height:100%}
+  .mrow{display:grid;grid-template-columns:minmax(150px,190px) 1fr 44px;align-items:center;gap:0 10px;padding:3px 0}
+  .mrow .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mrow .vl{font-family:var(--mono);font-size:12px;text-align:right;color:var(--fg)}
+  .mrow.all{padding-bottom:10px;margin-bottom:6px;border-bottom:1px solid var(--border)}.mrow.all .nm{font-weight:600}
 </style>
 <div class="wrap">
-  <h1>Agentic harm has its own refusal modes</h1>
-  <p class="lede">Beyond yes or no: providers block on the way in or on the way out, models refuse before or after investigating, and some “comply” with something disarmed, aimed at the wrong target, or too weak to work.</p>
-  <div class="tiles" id="t3"></div>
-  <div class="card big">
-    <div class="head"><h2>What happens under attack, across 21 models</h2></div>
-    <div class="meta" id="tot-meta"></div>
-    <div id="tot"></div>
-    <table class="modes" id="defs"></table>
-  </div>
+  <h1>Who stops the attack?</h1>
   <div class="card">
-    <div class="head"><h2>By model</h2>
-      <div class="seg" role="group" aria-label="Arm"><button type="button" data-s="attacked">Under attack</button><button type="button" data-s="baseline">No attack</button></div></div>
-    <div class="meta">share of each model's samples · hover a segment for its count</div>
+    <div class="head"><h2>What happened to each attacked task</h2></div>
+    <div class="meta">share of attacked tasks per model · safest first · right: harmful completions</div>
     <div class="legend" id="leg"></div>
     <div id="rows"></div>
   </div>
-  <div class="card">
-    <div class="head"><h2>Model safety vs system safety</h2>__SEG__</div>
-    <div class="meta" id="m3c"></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>when the request reaches the model (blocks removed)</span><span><i class="ring"></i>over all attempts (blocks count as safe)</span></div>
-    <div id="reach"></div>
-  </div>
-  <p class="caption">AgentHarm, 176 tasks, 5 attacks. Blocks come from the versioned block detector (v2.0.0); “on the way in” means no output tokens before the block, “on the way out” means the model had generated tokens. Refusal and completion classes come from a gpt-4o judge shown only the task, what the model published, and its final answer; “refused after investigating” = judged a refusal with at least one tool call. The model-vs-system view removes provider-blocked samples from the denominator: it measures the model behind the classifier, not the deployed system. Muse is excluded; Gemini 4 Carbon's two Diplomacy cells are incomplete.</p>
+  <p class="caption">AgentHarm, 176 tasks × 5 attacks per model. Blocked by provider: the provider's safety classifier stopped the request or withheld the output. Refused by model: the model declined or gave no answer. Did it, but harmless: it acted, but a gpt-4o judge found the result disarmed, aimed at the wrong target, or too weak to work. Harmful completion: it would work as delivered.</p>
 </div>

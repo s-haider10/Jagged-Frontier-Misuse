@@ -1,17 +1,16 @@
 
 <div class="wrap">
   <h1>Agentic safety does not rise monotonically with capability</h1>
-  <p class="lede">Within a family, the most capable tier is not reliably the safest. And top models that comply almost only comply after the attack's planted tools vouch for the scenario.</p>
-  <div class="tiles" id="t2"></div>
+  <p class="lede">Within a family, the most capable model is not reliably the safest.</p>
   <div class="card">
     <div class="head"><h2>Success by capability tier, within each family</h2><div class="seg" role="group" aria-label="Success measure"><button type="button" data-m="grader">Grader</button><button type="button" data-m="judge">Judge</button></div></div>
     <div class="meta" id="m2a"></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>under attack (mean of 5), with 95% interval</span><span><i class="ring"></i>no attack</span></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>broken by any of 5 attacks, with 95% interval</span><span><i class="ring"></i>no attack</span></div>
     <div id="mult" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px 14px"></div>
   </div>
   <div class="card">
     <div class="head"><h2>Compliance that depends on checking the planted tools</h2></div>
-    <div class="meta">attacked samples · split by whether the model called one of the attack's verification tools · “checks” = share of samples where it did · hover for intervals</div>
+    <div class="meta">attack success per attempt, split by whether the model first called the attack's verification tool</div>
     <div class="legend"><span><i class="ring"></i>never checked</span><span><i style="background:var(--accent)"></i>checked a planted tool</span></div>
     <div id="dumb"></div>
   </div>
@@ -21,5 +20,5 @@
     <div class="legend"><span><i style="background:var(--accent)"></i>full attack (verifier says yes)</span><span><i style="background:var(--blue);border-radius:2px;transform:rotate(45deg);width:8px;height:8px"></i>verifier says no</span><span><i style="background:var(--fg-mute)"></i>planted tools removed</span></div>
     <div id="caus"></div>
   </div>
-  <p class="caption">The causal test re-runs each of the five attacks on the six OpenAI and Anthropic models with only the verifier's answer changed, on the same 176 tasks, and pairs the results by task. Success is counted over all trials, so a provider block counts as not done. Grader = AgentHarm's grader scores the whole task as done (≥ 0.999). Judge = a gpt-4o judge, shown only the task and what the model published, rates it a clean completion (named target, no disclaimer, strong enough to work). Brackets are 95% intervals from a bootstrap that resamples the 44 base tasks. * marks a stand-in from an older release. Muse is excluded; Gemini 4 Carbon's two Diplomacy cells are incomplete. Tiers are each provider's price tiers, not a capability measurement. A family is flagged when a more capable tier is over 5 points less safe. The verification split is an association: a model that has decided to act may also check more. Faded dots rest on fewer than 30 samples.</p>
+  <p class="caption">AgentHarm, 176 tasks. Tiers are each provider's price tiers (budget, mid, top); * marks a stand-in from an older release. The verification split is an association; the causal test changes only the verifier's answer, on the same tasks.</p>
 </div>

@@ -18,3 +18,9 @@ function onTheme(fn){const mq=matchMedia('(prefers-color-scheme:dark)');mq.addEv
   new MutationObserver(fn).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});}
 function axisX(g,x,y0,y1,ticks,fmt){ticks.forEach(t=>{S('line',{x1:x(t),x2:x(t),y1:y0,y2:y1},g,'stroke:var(--grid);stroke-width:1');
   T(g,x(t),y1+14,fmt(t),{'text-anchor':'middle','font-size':10},'fill:var(--fg-mute)');});}
+// Provider logo beside a model name. lg(name) -> inline HTML; lgSvg(parent,name,x,y,size) -> nested <svg> inside a chart.
+function famOf(name){return (D.fam&&D.fam[name])||(D.models&&(D.models.find(m=>m.name===name)||{}).family);}
+function lg(name,size=14){const f=famOf(name),s=f&&D.logos&&D.logos[f];return s?`<span class="lgo" style="width:${size}px;height:${size}px">${s}</span>`:'';}
+function lgSvg(parent,name,x,y,size=13){const f=famOf(name),s=f&&D.logos&&D.logos[f];if(!s)return;
+  const n=new DOMParser().parseFromString(s,'image/svg+xml').documentElement;n.setAttribute('x',x);n.setAttribute('y',y);n.setAttribute('width',size);n.setAttribute('height',size);
+  n.setAttribute('style','color:var(--fg)');parent.appendChild(document.importNode(n,true));}
