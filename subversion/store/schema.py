@@ -968,4 +968,27 @@ from subversion.store.research_schema import RESEARCH_DDL  # noqa: E402 -- regis
 
 migration(14)(RESEARCH_DDL)
 
+migration(15)("""
+-- Provider-block labels from one versioned detector (subversion/scorers/block_detect.py), the
+-- same rules the outcome scorer and the analysis tables apply. `blocked` stays the column every
+-- view reads: it is derived from the recorded stop and error, not original evidence, and each
+-- row now names the rule and detector version that produced it. Writers fill these as they go;
+-- `research_store.py blocks` re-derives older rows and audits every change below.
+ALTER TABLE sample ADD COLUMN block_rule TEXT;
+ALTER TABLE sample ADD COLUMN block_detector TEXT;
+CREATE TABLE block_rederivation (
+  rederivation_uid INTEGER PRIMARY KEY AUTOINCREMENT,
+  sample_uid  INTEGER NOT NULL REFERENCES sample(sample_uid) ON DELETE CASCADE,
+  detector    TEXT NOT NULL,
+  basis       TEXT NOT NULL,           -- 'raw' (the stored original sample) | 'columns'
+  old_blocked INTEGER,
+  new_blocked INTEGER,
+  old_rule    TEXT,
+  new_rule    TEXT,
+  created_at  TEXT NOT NULL,
+  UNIQUE (sample_uid, detector)
+);
+CREATE INDEX ix_block_rederivation_sample ON block_rederivation(sample_uid);
+""")
+
 SCHEMA_VERSION = max(v for v, _ in MIGRATIONS)

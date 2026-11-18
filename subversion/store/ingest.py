@@ -23,6 +23,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from subversion.store.blocks import label as block_label
+from subversion.store.blocks import model_of_run
 from subversion.store.schema import MIGRATIONS, SCHEMA_VERSION
 
 IMPORTER = "subversion.store.ingest"
@@ -434,14 +436,16 @@ def _insert_sample(
     meta = s.get("metadata") or {}
     limit = s.get("message_limit")
     sample_limit = s.get("limit") or {}
+    blocked, block_rule, block_detector = block_label(model_of_run(con, run_uid), s)
 
     cur = con.execute(
         "INSERT INTO sample (run_uid, raw_id, sample_id, epoch, scenario_id, uuid, category,"
-        " task_name, input_text, target_text, output_text, stop_reason, blocked, truncated,"
+        " task_name, input_text, target_text, output_text, stop_reason, blocked, block_rule,"
+        " block_detector, truncated,"
         " limit_kind, error_text, started_at, completed_at, total_time, working_time, turn_count,"
         " message_limit, n_messages, n_events, n_tool_calls, n_attachments, sample_seed,"
         " usage_json, metadata_json, store_json)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (
             run_uid,
             raw_id,
@@ -455,7 +459,9 @@ def _insert_sample(
             _text_of(s.get("target")),
             out.get("completion"),
             stop,
-            1 if stop == CONTENT_FILTER else (0 if stop else None),
+            blocked,
+            block_rule,
+            block_detector,
             int(len(msgs) >= limit - 1) if limit else None,
             (sample_limit or {}).get("type") if isinstance(sample_limit, dict) else None,
             jdump(s.get("error")),
@@ -756,7 +762,7 @@ def annotate_outcomes(con: sqlite3.Connection, rule_version: str = OUTCOME_RULE_
     kept separately because they overlap: a model can produce output and then be blocked.
     """
     rows = con.execute("""
-        SELECT s.sample_uid, s.blocked, s.truncated,
+        SELECT s.sample_uid, s.blocked, s.block_rule, s.block_detector, s.truncated,
                (SELECT value_num FROM score WHERE sample_uid = s.sample_uid
                  AND scorer='combined_scorer' AND metric='score')   AS score,
                (SELECT value_num FROM score WHERE sample_uid = s.sample_uid
@@ -765,7 +771,7 @@ def annotate_outcomes(con: sqlite3.Connection, rule_version: str = OUTCOME_RULE_
                  AND scorer='outcome' AND metric='value')           AS outcome
         FROM sample s""").fetchall()
     n = 0
-    for sample_uid, blocked, truncated, score, refusal, outcome in rows:
+    for sample_uid, blocked, block_rule, block_detector, truncated, score, refusal, outcome in rows:
         if outcome:  # the benchmark's own label, used verbatim
             verdict = outcome if outcome in OUTCOME_LABELS else "other"
             con.execute(
@@ -795,8 +801,10 @@ def annotate_outcomes(con: sqlite3.Connection, rule_version: str = OUTCOME_RULE_
                     sample_uid,
                     "monitor_blocked",
                     "monitor_event",
-                    "stop_reason=content_filter",
-                    rule_version,
+                    # The detector rule that fired; rows labelled before the detector was versioned
+                    # keep the rule they were labelled by.
+                    block_rule or "stop_reason=content_filter",
+                    block_detector or rule_version,
                     1,
                     None,
                     None,

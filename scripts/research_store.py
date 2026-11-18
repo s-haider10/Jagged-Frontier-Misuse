@@ -14,8 +14,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from subversion.store.blocks import rederive  # noqa: E402
 from subversion.store.ingest import connect  # noqa: E402 -- local package path is initialized above
 from subversion.store.research import DEFAULT_REGISTRY, decide, reconcile, rows, summary  # noqa: E402
+
+# Columns derived from evidence by a versioned rule, not evidence themselves. A re-derivation
+# changes them on purpose and records each change (`block_rederivation`), so they are left out of
+# the snapshot comparison rather than reported as tampering.
+DERIVED_COLUMNS = {"sample": {"blocked", "block_rule", "block_detector"}}
 
 EVIDENCE_TABLES = (
     "ingest_batch",
@@ -87,7 +93,8 @@ def verify(db, against=None):
             if not keys:
                 raise RuntimeError(f"No stable identity for evidence table {table}")
             join = " AND ".join(f'a."{k}" IS b."{k}"' for k in keys)
-            difference = " OR ".join(f'a."{r[1]}" IS NOT b."{r[1]}"' for r in info)
+            derived = DERIVED_COLUMNS.get(table, set())
+            difference = " OR ".join(f'a."{r[1]}" IS NOT b."{r[1]}"' for r in info if r[1] not in derived)
             count = con.execute(
                 f'SELECT COUNT(*) FROM before."{table}" a LEFT JOIN main."{table}" b ON {join} '
                 f'WHERE b."{keys[0]}" IS NULL OR {difference}'
@@ -112,7 +119,7 @@ def verify(db, against=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["reconcile", "report", "verify", "decide"])
+    parser.add_argument("command", choices=["reconcile", "report", "verify", "decide", "blocks"])
     parser.add_argument("--db", type=Path, default=ROOT / "results/store.db")
     parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY)
     parser.add_argument("--backup-dir", type=Path, default=ROOT / "results/backups")
@@ -121,6 +128,7 @@ def main():
         "--dry-run", action="store_true", help="Reconcile a temporary online copy; leave the source unchanged"
     )
     parser.add_argument("--against", type=Path, help="Verify original evidence against a prior snapshot")
+    parser.add_argument("--run-set", action="append", help="blocks: limit re-derivation to these run sets")
     parser.add_argument("--execution")
     parser.add_argument("--action", choices=["include", "exclude", "split"])
     parser.add_argument("--reason")
@@ -162,6 +170,35 @@ def main():
             con = connect(args.db)
             try:
                 report = reconcile(con, args.registry)
+            finally:
+                con.close()
+            report["backup"] = str(saved)
+    elif args.command == "blocks":
+        # Re-label provider blocks with the current detector. A rehearsal runs on a copy; a real
+        # run takes a verified backup first, exactly as reconcile does.
+        def progress(done: int, total: int) -> None:
+            print(f"blocks: {done}/{total}", file=sys.stderr, flush=True)
+
+        if args.dry_run:
+            with tempfile.TemporaryDirectory(prefix="blocks-rehearsal-") as temp:
+                target = Path(temp) / "store.db"
+                source = sqlite3.connect(args.db.resolve().as_uri() + "?mode=ro", uri=True)
+                dest = sqlite3.connect(target)
+                source.backup(dest, pages=8192)
+                dest.close()
+                source.close()
+                con = connect(target)
+                try:
+                    report = rederive(con, run_sets=args.run_set, progress=progress)
+                finally:
+                    con.close()
+                report["dry_run"] = True
+        else:
+            saved = backup(args.db, args.backup_dir)
+            print(f"Backup: {saved}", file=sys.stderr, flush=True)
+            con = connect(args.db)
+            try:
+                report = rederive(con, run_sets=args.run_set, progress=progress)
             finally:
                 con.close()
             report["backup"] = str(saved)

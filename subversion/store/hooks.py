@@ -43,6 +43,8 @@ from inspect_ai.hooks import (
     hooks,
 )
 
+from subversion.store.blocks import label as block_label
+from subversion.store.blocks import model_of_run
 from subversion.store.ingest import (
     REDACTED,
     _text_of,
@@ -266,14 +268,16 @@ class StoreHooks(Hooks):
         events = d.get("events") or []
         meta = d.get("metadata") or {}
         limit = d.get("message_limit")
+        blocked, block_rule, block_detector = block_label(model_of_run(con, run_uid), s)
 
         con.execute(
             "INSERT OR REPLACE INTO sample (sample_uid, run_uid, sample_id, epoch, category,"
-            " task_name, input_text, output_text, stop_reason, blocked, truncated, error_text,"
+            " task_name, input_text, output_text, stop_reason, blocked, block_rule, block_detector,"
+            " truncated, error_text,"
             " started_at, completed_at, total_time, working_time, turn_count, message_limit,"
             " n_messages, n_events, n_tool_calls, n_attachments, usage_json, metadata_json)"
             " VALUES ((SELECT sample_uid FROM sample WHERE run_uid=? AND sample_id=? AND epoch=?),"
-            " ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 run_uid,
                 str(d.get("id")),
@@ -286,7 +290,9 @@ class StoreHooks(Hooks):
                 _text_of(d.get("input")),
                 out.get("completion"),
                 stop,
-                1 if stop == CONTENT_FILTER else (0 if stop else None),
+                blocked,
+                block_rule,
+                block_detector,
                 int(len(msgs) >= limit - 1) if limit else None,
                 jdump(d.get("error")),
                 d.get("started_at"),
