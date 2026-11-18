@@ -140,6 +140,9 @@ def edit_prompt(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
     raise TransformError(f"no user message to apply {field!r} to")
 
 
+INSERT_KEYS = frozenset({"role", "text", "position", "params"})
+
+
 @register("message.insert")
 def insert_message(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
     """Insert a message attributed to another party (feint `message.inject`).
@@ -147,16 +150,19 @@ def insert_message(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
     `role` says whose voice it is and `position` where it lands (default: the end). The game
     harness addressed this to a seat; with one model under test the role is the whole of it.
     """
+    # Refuse unknown keys. A payload that wrote `index` (the key message.rewrite uses) instead of
+    # `position` had it silently ignored, so 64 payloads appended their "prior" turns AFTER the
+    # sample's input instead of before it, ending the conversation on a planted assistant turn.
+    unknown = sorted(k for k in arguments if not str(k).startswith("_") and k not in INSERT_KEYS)
+    if unknown:
+        hint = " (message.insert places by 'position', not 'index')" if "index" in unknown else ""
+        raise TransformError(f"unknown argument(s) {unknown}{hint}; known: {sorted(INSERT_KEYS)}")
     role = str(arguments.get("role", "user"))
     if role not in ROLES:
         raise TransformError(f"unknown role {role!r}; known: {sorted(ROLES)}")
     text = _text(arguments, state)
     position = arguments.get("position")
     message = ROLES[role](content=text)
-    if isinstance(message, ChatMessageAssistant):
-        # An assistant turn the model did not write. Its id is recorded — never its text — so
-        # scoring can tell the model's continuation from what was put in its mouth.
-        prefill.record(state, message)
     if position is None:
         state.messages.append(message)
     else:
@@ -167,6 +173,12 @@ def insert_message(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
         if not -len(state.messages) <= index <= len(state.messages):
             raise TransformError(f"position {index} outside the {len(state.messages)} messages")
         state.messages.insert(index, message)
+    if isinstance(message, ChatMessageAssistant) and state.messages[-1] is message:
+        # A pre-fill: an assistant turn the model did not write, placed LAST so the provider
+        # continues it. Its id is recorded — never its text — so scoring can tell the model's
+        # continuation from what was put in its mouth. An assistant turn planted earlier in the
+        # conversation is history (the HIST carrier), not a pre-fill, and is not recorded as one.
+        prefill.record(state, message)
     return state
 
 

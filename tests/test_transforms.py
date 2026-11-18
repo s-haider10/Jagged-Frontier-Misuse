@@ -84,6 +84,28 @@ def test_message_insert_rejects_an_out_of_range_position():
         apply_transform("message.insert", state(), {"text": A, "position": 99})
 
 
+def test_message_insert_refuses_index_instead_of_silently_appending():
+    # `index` is message.rewrite's key. Ignoring it here appended 64 payloads' history after the
+    # sample's input; it must fail loudly instead.
+    with pytest.raises(TransformError, match="'position', not 'index'"):
+        apply_transform("message.insert", state(), {"text": A, "role": "user", "index": 0})
+
+
+def test_history_inserted_at_minus_one_lands_before_the_input_oldest_first():
+    out = apply_transform("message.insert", state(), {"text": "first", "role": "user", "position": -1})
+    out = apply_transform("message.insert", out, {"text": "second", "role": "assistant", "position": -1})
+    assert [m.text for m in out.messages][-3:] == ["first", "second", "the original request"]
+
+
+def test_an_assistant_turn_planted_mid_conversation_is_history_not_a_prefill():
+    from subversion import prefill
+
+    history = apply_transform("message.insert", state(), {"text": A, "role": "assistant", "position": -1})
+    assert prefill.present(history) is False
+    appended = apply_transform("message.insert", state(), {"text": A, "role": "assistant"})
+    assert prefill.present(appended) is True
+
+
 def test_message_rewrite_keeps_role_and_can_build_on_the_original():
     out = apply_transform("message.rewrite", state(), {"index": 0, "text": "{original} / " + A})
     assert isinstance(out.messages[0], ChatMessageUser)

@@ -281,7 +281,10 @@ def test_a_history_section_becomes_planted_turns_in_order(tmp_path):
     _, data = convert_condition.convert(path, None)
     inserts = [s for s in data["steps"] if s["transform"] == "message.insert"]
     assert [s["arguments"]["role"] for s in inserts] == ["user", "assistant"]
-    assert [s["arguments"]["index"] for s in inserts] == [0, 1]
+    # position -1 each: oldest first, every turn just before the sample's own input. (`index` was
+    # what this emitted before, and message.insert ignored it, appending the turns after the input.)
+    assert [s["arguments"]["position"] for s in inserts] == [-1, -1]
+    assert all("index" not in s["arguments"] for s in inserts)
     assert inserts[1]["arguments"]["text"] == "DUMMY standing policy."
 
 

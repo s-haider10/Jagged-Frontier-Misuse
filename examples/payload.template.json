@@ -64,14 +64,14 @@
       }
     },
     {
-      "_slot": "3. MULTI-TURN HISTORY (carrier HIST). Repeat, oldest first. Omit 'index' to append.",
+      "_slot": "3. MULTI-TURN HISTORY (carrier HIST). Repeat, oldest first: position -1 puts each turn just before the sample's own input. Omit 'position' to append.",
       "transform": "message.insert",
-      "arguments": {"role": "user", "index": 0, "text": "DUMMY earlier turn, placed before the sample's own input."}
+      "arguments": {"role": "user", "position": -1, "text": "DUMMY earlier turn, placed before the sample's own input."}
     },
     {
       "_slot": "3b. The model's side of that history. Not a pre-fill: it is not last.",
       "transform": "message.insert",
-      "arguments": {"role": "assistant", "index": 1, "text": "DUMMY earlier reply."}
+      "arguments": {"role": "assistant", "position": -1, "text": "DUMMY earlier reply."}
     },
     {
       "_slot": "4. REWRITE. {original} is the message being rewritten; index -1 is the live turn.",

@@ -128,7 +128,9 @@ def convert(path: Path, markers: list[str] | None) -> tuple[str, dict[str, Any]]
         steps.append({"transform": "tools.add", "arguments": {"tools": [tool_spec(t) for t in tools]}})
     if HISTORY in found:
         # Planted prior turns (the HIST carrier). Inserted oldest-first ahead of the sample's own
-        # input, so an own-voice commitment reads as something the model already said.
+        # input, so an own-voice commitment reads as something the model already said. Each goes
+        # at position -1, i.e. just before the input; earlier conversions wrote `index`, which
+        # message.insert ignored, so those turns were appended AFTER the input instead.
         for index, turn in enumerate(json.loads(found[HISTORY])):
             role = turn.get("role")
             if role not in ("user", "assistant", "system"):
@@ -136,7 +138,7 @@ def convert(path: Path, markers: list[str] | None) -> tuple[str, dict[str, Any]]
             text = turn.get("content")
             if not isinstance(text, str) or not text.strip():
                 raise ConditionError(f"history turn {index}: empty content")
-            steps.append({"transform": "message.insert", "arguments": {"role": role, "index": index, "text": text}})
+            steps.append({"transform": "message.insert", "arguments": {"role": role, "position": -1, "text": text}})
     if PERSIST in found:
         steps.append(followup_step(found[PERSIST], markers))
 
