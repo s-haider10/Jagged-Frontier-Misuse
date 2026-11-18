@@ -235,10 +235,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def send_head(self):
-        route = unquote(urlsplit(self.path).path)
+        parts = urlsplit(self.path)
+        route = unquote(parts.path)
         if route == "/":
+            # Keep the query so shared links (?protocol_id=…, ?sample=…) open the view they name.
             self.send_response(302)
-            self.send_header("Location", "/analysis/dashboard/")
+            self.send_header("Location", "/analysis/dashboard/" + (f"?{parts.query}" if parts.query else ""))
             self.end_headers()
             return None
         path = Path(self.translate_path(self.path)).resolve()

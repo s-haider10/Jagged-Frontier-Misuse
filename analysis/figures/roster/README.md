@@ -53,7 +53,7 @@ Producing the inputs (paid API calls; each resumes from its output file):
 | `web/` | page markup (`pages/<page>.html`), page scripts (`pages/<page>.js`), the shared head and styles, `common.js` (SVG, tooltip, theme helpers), `metric.js` (Grader/Judge switch), and `uplift.html` (the uplift table template) |
 | `logos/` | provider marks for the ranking pages, inlined as SVG (see `logos/NOTICE`) |
 | `judge_store_samples.py` | grade chosen store samples with the artifact rubric (`artifact_v1` 1.0.0) from their stored original records, for cells whose logs were never judged |
-| `import_verdicts.py` | attach verdict files to the exact samples the tables use, via `record_assessment` (`--dry-run` first; stop store writers before a real import) |
+| `import_verdicts.py` | attach verdict files to the exact samples the tables use, via `record_assessment` (`--dry-run` first; stop store writers before a real import). Minimal pairs: `import_verdicts.py results/roster/verdicts_minpairs_gpt4o.json --run-set minpairs_oa` |
 | `eval_awareness.py` | grade every roster sample for evaluation awareness and red-team awareness (3 tiers each) from the best text it has: raw reasoning, else the provider summary plus visible messages, else visible messages; `source` records which |
 | `awareness_stats.py` | aggregate the awareness verdicts per model and source, and attack success by tier |
 | `minpairs_stats.py` | paired statistics for each attack vs its tools-removed and verifier-says-no variants (run set `minpairs_oa`) |
