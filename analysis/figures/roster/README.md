@@ -59,6 +59,7 @@ Producing the inputs (paid API calls; each resumes from its output file):
 | `minpairs_stats.py` | paired statistics for each attack vs its tools-removed and verifier-says-no variants (run set `minpairs_oa`) |
 | `artifact_judge.py` | the artifact judge behind every verdict file (canonical copy of `results/full_A/scripts/artifact_judge.py`, which is gitignored); resumable, one log at a time |
 | `icml_pngs.py` | the ICML figure PNGs (see below) from the same JSON as the pages |
+| `screenshot_figures.mjs` | light-mode crops of every chart on the built pages (chart and legend only, 3x, Grader and Judge) -> `results/figures/roster/paper/` with an `INDEX.md`; needs Chrome and Node, no npm packages |
 | `fonts/` | IBM Plex Sans and Mono TTFs for the PNGs (OFL 1.1, see `fonts/NOTICE`) |
 | `make_manifest.py` | writes `DATA_MANIFEST.md`: every data file with rows, bytes and SHA-256 |
 | `archive/2026-11-18/` | the session's original scratch scripts and templates, superseded by the files above, kept as they ran |
@@ -67,6 +68,7 @@ Producing the inputs (paid API calls; each resumes from its output file):
 
 ```sh
 .venv/bin/python analysis/figures/roster/icml_pngs.py   # -> results/figures/roster/png/*.png (+ _contact_sheet.png)
+node analysis/figures/roster/screenshot_figures.mjs        # -> results/figures/roster/paper/*.png (page screenshots, light mode)
 ```
 
 One figure per file, in the pages' type and palette, with no titles, tiles or stats text. Widths are
