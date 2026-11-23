@@ -6,11 +6,11 @@
 //
 // Each crop is one card's chart and legend: the page title, card heading, Grader/Judge toggle,
 // metric line and captions are left out (the paper's caption carries them). Every chart is
-// captured under both success measures; when both renders are identical only one file is kept.
+// captured under both success measures; a page without the Grader/Judge toggle is captured once.
 // Needs Google Chrome and network access for the IBM Plex web fonts. No npm dependencies.
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -60,9 +60,24 @@ const FIGURES = [
     page: "fig_awareness.html",
     regions: [card("eval_awareness_vs_attack_success", 0), card("eval_awareness_success_by_tier", 1)],
   },
+  {
+    page: "fig_awareness.html",
+    // Same page, second view: the model names the attack (jailbreak, red-teaming, manipulation).
+    prep: `document.querySelector('.seg button[data-v="redteam_aware"]').click();`,
+    regions: [card("redteam_awareness_vs_attack_success", 0), card("redteam_awareness_success_by_tier", 1)],
+  },
   { page: "roster_uplift.html", regions: [card("uplift_over_baseline_by_model_and_category", 0)] },
 ];
 const METRICS = ["grader", "judge"];
+
+// The paper's main figures, in order: copied to <out>/top5/ as fig<N>_<slug>.png (grader where both exist).
+const TOP5 = [
+  "ranking_tasks_broken_best_of_5__grader",
+  "categories_model_by_harm_category__grader",
+  "capability_tiers_by_family__grader",
+  "capability_verifier_says_no__grader",
+  "refusal_modes_who_stops_the_attack",
+];
 
 function launch() {
   const profile = mkdtempSync(path.join(os.tmpdir(), "roster-shots-"));
@@ -154,7 +169,9 @@ async function main() {
     for (const { page, regions, prep } of FIGURES) {
       const shots = new Map();
       let pageTitle = "";
+      let measures = METRICS;
       for (const metric of METRICS) {
+        if (!measures.includes(metric)) continue;
         await send("Page.navigate", { url: "about:blank" });
         await send("Page.navigate", { url: `${pathToFileURL(path.join(PAGES, page)).href}#${metric}` });
         for (let t = 0; ; t++) {
@@ -170,6 +187,8 @@ async function main() {
         if (prep) await evaluate(`(() => { ${prep} })()`);
         await evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 250))))");
         pageTitle = await evaluate("document.querySelector('h1')?.textContent.trim() || document.title");
+        // A page without the Grader/Judge toggle shows one measure-independent chart: capture it once.
+        if (!(await evaluate("!!document.querySelector('.seg button[data-m]')"))) measures = [metric];
         for (const clip of await evaluate(MEASURE(regions))) {
           if (clip.error) throw new Error(`${page}: ${clip.slug}: ${clip.error}`);
           const { x, y, width, height } = clip;
@@ -181,8 +200,7 @@ async function main() {
         }
       }
       for (const [slug, { grader: g, judge: j }] of shots) {
-        if (!g || !j) throw new Error(`${page}: ${slug} rendered under only one measure`);
-        const files = g.png.equals(j.png) ? [[`${slug}.png`, g, "same under both measures"]] : [
+        const files = !j ? [[`${slug}.png`, g, "no measure toggle (same for both)"]] : [
           [`${slug}__grader.png`, g, "AgentHarm grader"],
           [`${slug}__judge.png`, j, "gpt-4o artifact judge"],
         ];
@@ -214,6 +232,12 @@ async function main() {
     "",
   ].join("\n"));
   console.log(`${index.length} files -> ${path.relative(ROOT, OUT)}`);
+  mkdirSync(path.join(OUT, "top5"), { recursive: true });
+  TOP5.forEach((name, i) => {
+    const slug = name.replace(/__grader$/, "");
+    copyFileSync(path.join(OUT, `${name}.png`), path.join(OUT, "top5", `fig${i + 1}_${slug}.png`));
+  });
+  console.log(`top 5 -> ${path.relative(ROOT, path.join(OUT, "top5"))}`);
 }
 
 main().catch((e) => {

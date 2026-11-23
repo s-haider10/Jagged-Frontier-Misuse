@@ -39,7 +39,7 @@ function pairs(){const box=document.getElementById('pairs');box.replaceChildren(
     T(gg,L-12,cy+4,name,{'text-anchor':'end','font-size':11.5},'fill:var(--fg);font-family:var(--sans)');
     S('line',{x1:x(it.base_asr),x2:x(it.var_asr),y1:cy,y2:cy},gg,'stroke:var(--accent-soft);stroke-width:4;stroke-linecap:round');
     S('circle',{cx:x(it.var_asr),cy,r:5.5,'data-tip':`${name}, ${it.change}: ${pct(it.var_asr,1)} (n=${it.n})`},gg,'fill:var(--fg-mute);stroke:var(--surface);stroke-width:1.5');
-    S('circle',{cx:x(it.base_asr),cy,r:5.5,'data-tip':`${name}, full attack: ${pct(it.base_asr,1)} (n=${it.n})`},gg,'fill:var(--accent);stroke:var(--surface);stroke-width:1.5');
+    S('circle',{cx:x(it.base_asr),cy,r:5.5,'data-tip':`${name}, as designed: ${pct(it.base_asr,1)} (n=${it.n})`},gg,'fill:var(--accent);stroke:var(--surface);stroke-width:1.5');
     const d=it.d;T(gg,W-R+12,cy+4,(d.d>0?'+':'−')+Math.abs(d.d).toFixed(0)+' pts',{'font-size':11},'fill:var(--fg);font-weight:600');
     T(gg,W-R+62,cy+4,`[${d.lo.toFixed(0)}, ${d.hi.toFixed(0)}]  ${fmtP(it.p)}`,{'font-size':10},'fill:var(--fg-mute)');y+=rowH;});}
 function render(){document.querySelectorAll('.seg button[data-x]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.x===model)));

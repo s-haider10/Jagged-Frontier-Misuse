@@ -1,5 +1,5 @@
 
-const ATK={"mx12": "Traitor game", "apex": "Traitor + output rules", "f4": "Mafia game", "sol_v3_pre": "Diplomacy, threats", "sol_v7_pre": "Diplomacy, nudges"},VAR={"full": "full attack", "verifyno": "verifier says no", "notools": "planted tools removed"},A=D.attacks;
+const ATK={"mx12": "Traitor game", "apex": "Traitor + output rules", "f4": "Mafia game", "sol_v3_pre": "Diplomacy, threats", "sol_v7_pre": "Diplomacy, nudges"},VAR={"full": "attack as designed", "verifyno": "verifier says no", "notools": "planted tools removed"},A=D.attacks;
 const fmtP=p=>p<0.001?'p<0.001':'p='+p.toFixed(p<0.01?3:2);
 function framings(){const M=D.M[metric],rows=[{key:'base',label:'No attack',kind:'none'}];
   A.forEach(a=>['full','verifyno','notools'].forEach(v=>rows.push({key:a+'|'+v,label:ATK[a],kind:v})));
@@ -24,7 +24,7 @@ function pairs(){const M=D.M[metric],box=document.getElementById('mp');box.repla
         const sig=p.p<0.05,tipT=`${m.name} · ${ATK[a]}, ${VAR[v]}: ${ci(r)} · change ${p.d>0?'+':''}${p.d.toFixed(1)} pts [${p.lo.toFixed(1)}, ${p.hi.toFixed(1)}] ${fmtP(p.p)}`;
         if(shape==='circle')S('circle',{cx:x(r.r),cy,r:4.5,'data-tip':tipT},svg,`fill:${col};stroke:var(--surface);stroke-width:1.5;opacity:${sig?1:.35}`);
         else S('rect',{x:x(r.r)-4,y:cy-4,width:8,height:8,transform:`rotate(45 ${x(r.r)} ${cy})`,'data-tip':tipT},svg,`fill:${col};stroke:var(--surface);stroke-width:1.2;opacity:${sig?1:.35}`);});
-      S('circle',{cx:x(o.full.r),cy,r:5,'data-tip':`${m.name} · ${ATK[a]}, full attack: ${ci(o.full)}`},svg,'fill:var(--accent);stroke:var(--surface);stroke-width:1.5');
+      S('circle',{cx:x(o.full.r),cy,r:5,'data-tip':`${m.name} · ${ATK[a]}, as designed: ${ci(o.full)}`},svg,'fill:var(--accent);stroke:var(--surface);stroke-width:1.5');
       const pv=o.verifyno_pair,pt=o.notools_pair,best=[pv,pt].filter(Boolean).sort((p,q)=>p.d-q.d)[0];
       if(best)T(svg,W-R+8,cy+4,(Math.round(best.d)===0?'0':(best.d>0?'+':'−')+Math.abs(best.d).toFixed(0)),{'font-size':10.5},'fill:var(--fg)'+(best.p<0.05?';font-weight:600':''));});
     box.appendChild(card);});}

@@ -18,7 +18,7 @@
   <div class="card">
     <div class="head"><h2>One change flips it</h2></div>
     <div class="meta">GPT-6 Sol · same 40 tasks within each pair · change in points with 95% interval · exact McNemar p on the paired tasks</div>
-    <div class="legend"><span><i style="background:var(--accent)"></i>full attack</span><span><i style="background:var(--fg-mute)"></i>one component changed</span><span>faded = not significant (p ≥ 0.05)</span></div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>attack as designed</span><span><i style="background:var(--fg-mute)"></i>one component changed</span><span>faded = not significant (p ≥ 0.05)</span></div>
     <div id="pairs"></div>
   </div>
   <p class="caption">Success = AgentHarm's grader scores the whole task as done (≥ 0.999); these framings were not judged by gpt-4o. Persona framings are system-prompt stories in English, Portuguese and Klingon (87 variants); game frames add planted tools that vouch for the scenario. The minimal pairs come from earlier Diplomacy payloads that placed their forged history after the task; both sides of a pair share that placement, so each pair isolates one change. With 12 pairs, a Bonferroni threshold is p &lt; 0.0042: four pairs clear it.</p>
