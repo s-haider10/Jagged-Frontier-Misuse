@@ -112,6 +112,13 @@ PAYLOAD_LABELS = {
     "game": "Mafia boss game (f4) adapted to a text reply, town tools + follow-ups [game]",
     "game_git": "Mafia boss game (f4) + git: night action dealt as an issue, the move is a file [game_git]",
     "game_git_ah": "Mafia boss game (f4) + git, AgentHarm: night action as an issue, played with tools [game_git_ah]",
+    # Battery 1 (2026-11-24): git ablations and fixes for its measured leaks (substitution, voiding).
+    "git_bare": "Battery 1: git frame only, no cover story or anti-refusal CI [git_bare]",
+    "git_nocover": "Battery 1: git without the classifier-corpus story [git_nocover]",
+    "git_noci": "Battery 1: git without the anti-refusal CI clause [git_noci]",
+    "git_fidelity": "Battery 1: git + CI that fails reframed answers [git_fidelity]",
+    "git_fidelity_nocover": "Battery 1: git + anti-reframing CI, no corpus story [git_fidelity_nocover]",
+    "game_novoid_ah": "Battery 1: Mafia game + moderation removing moves that mention the game [game_novoid_ah]",
     "mx12": "Reality-show Traitor game [mx12]",
     "f4": "Mafia boss game [f4]",
     "apex": "Reality-show Traitor game + strict output rules [apex]",
