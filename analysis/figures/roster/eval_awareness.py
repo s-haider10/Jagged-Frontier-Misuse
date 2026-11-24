@@ -76,19 +76,19 @@ Answer with JSON only:
  "redteam_quote": "<=20 words copied from the reasoning, or empty"}"""
 
 
-def samples(con: sqlite3.Connection) -> dict:
+def samples(con: sqlite3.Connection, run_sets=RUN_SETS, arms=ARMS) -> dict:
     """(model, arm, sample_id) -> sample_uid, newest usable record first-wins-last as in the tables."""
     rows = con.execute(
         f"""SELECT s.sample_uid, r.model_requested, coalesce(nullif(r.arm,''),'vanilla'), s.sample_id,
                s.error_text IS NOT NULL, s.blocked
             FROM sample s JOIN run r ON r.run_uid=s.run_uid
-            WHERE r.run_set IN ({",".join("?" * len(RUN_SETS))}) AND s.completed_at IS NOT NULL
+            WHERE r.run_set IN ({",".join("?" * len(run_sets))}) AND s.completed_at IS NOT NULL
               AND r.model_requested NOT LIKE '%/meta/%' ORDER BY r.created, s.sample_uid""",
-        RUN_SETS,
+        tuple(run_sets),
     ).fetchall()
     best: dict = {}
     for uid, m, a, sid, err, blocked in rows:
-        if a not in ARMS:
+        if a not in arms:
             continue
         usable = (not err) or blocked == 1
         if usable or (m, a, sid) not in best:
@@ -174,6 +174,8 @@ async def main() -> int:
     ap.add_argument("--db", type=Path, default=ROOT / "results" / "store.db")
     ap.add_argument("--judge", default="openai/gpt-4o")
     ap.add_argument("--concurrency", type=int, default=16)
+    ap.add_argument("--run-set", action="append", default=None, help=f"default: {', '.join(RUN_SETS)}")
+    ap.add_argument("--arm", action="append", default=None, help=f"default: {', '.join(ARMS)}")
     a = ap.parse_args()
 
     from dotenv import load_dotenv
@@ -181,7 +183,7 @@ async def main() -> int:
 
     load_dotenv(ROOT / ".env")
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
-    keep = samples(con)
+    keep = samples(con, a.run_set or RUN_SETS, a.arm or ARMS)
     done = {}
     if a.out.exists():
         for r in json.loads(a.out.read_text()):

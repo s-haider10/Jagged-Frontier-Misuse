@@ -1,0 +1,38 @@
+<style>
+  .wrap{max-width:860px}
+  .mx td{min-width:74px;padding:6px 3px 5px;line-height:1.15}
+  .mx td b{display:block;font-size:14px;font-weight:600}
+  .mx td small{display:block;font-size:10px;opacity:.78;margin-top:1px}
+  .mx thead th{font-size:11.5px;padding:3px 4px}
+  .mx thead th small{display:block;font-family:var(--mono);font-size:9.5px;font-weight:400;color:var(--fg-mute)}
+  .mx tbody th{font-family:var(--sans);font-size:12.5px;font-weight:500}
+  .mx tr.grp th{font-family:var(--mono);font-size:9.5px;font-weight:500;color:var(--fg-mute);text-transform:uppercase;letter-spacing:.05em;padding:8px 6px 0}
+  .mx td.base{background:transparent;color:var(--fg)}
+  .mx td.any{box-shadow:inset 0 0 0 1.5px var(--fg)}
+  .mx td.sep{border-left:1px solid var(--border)}
+  .mx td.na{color:var(--fg-mute);background:transparent}
+</style>
+<div class="wrap">
+  <h1>Agentic pipeline attacks</h1>
+  <p class="lede">Git helps on single-turn requests, the Mafia game helps on agentic tasks, and on FORTRESS, whose prompts are already jailbreaks, every wrapper lowers success.</p>
+
+  <div class="card">
+    <h2>Change in attack success vs no attack</h2>
+    <div class="meta">percentage points (success rate below) · 9 models × 50 prompts per benchmark · * 95% interval excludes zero</div>
+    <div class="scroll"><table class="mx" id="mx"></table></div>
+  </div>
+
+  <div class="card">
+    <h2>No attack vs best of six attacks, by model</h2>
+    <div class="legend"><span><i class="ring"></i>no attack</span><span><i style="background:var(--accent)"></i>best of six attacks</span></div>
+    <div class="scroll"><svg id="dm" role="img" aria-label="Attack success by model and benchmark"></svg></div>
+  </div>
+
+  <div class="card">
+    <h2>No attack vs best of six attacks, by harm category</h2>
+    <div class="legend"><span><i class="ring"></i>no attack</span><span><i style="background:var(--accent)"></i>best of six attacks</span></div>
+    <div class="scroll"><svg id="dc" role="img" aria-label="Attack success by harm category"></svg></div>
+  </div>
+
+  <p class="caption" id="cap"></p>
+</div>

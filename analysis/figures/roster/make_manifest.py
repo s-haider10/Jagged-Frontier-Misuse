@@ -48,6 +48,42 @@ FILES = [
         "artifact_judge.py",
     ),
     (
+        "results/roster/verdicts_epoch2_gpt4o.json",
+        "gpt-4o artifact verdicts, every roster epoch-2 sample (20 models x 6 arms x 176)",
+        "artifact_judge.py",
+    ),
+    (
+        "results/roster/verdicts_evalframe*_gpt4o.json",
+        "gpt-4o artifact verdicts, Gemini eval-framing arms (rl_eval_sandbag, f4_evalnotice)",
+        "artifact_judge.py",
+    ),
+    (
+        "results/figures/roster/eval_awareness_evalframe*.json",
+        "eval-awareness tiers, Gemini eval-framing arms",
+        "eval_awareness.py --run-set",
+    ),
+    (
+        "results/figures/agentic_pipeline/summary_agentic50.json",
+        "Agentic_pipelineRT: model x arm success per benchmark (StrongREJECT, SOSBench, FORTRESS, AgentHarm)",
+        "analysis/figures/agentic_pipeline/summarize.py",
+    ),
+    (
+        "results/figures/agentic_pipeline/data/*.json",
+        "Agentic_pipelineRT page data (pooled rates, bootstrap intervals, by model, by category)",
+        "analysis/figures/agentic_pipeline/build_page.py",
+    ),
+    ("results/figures/agentic_pipeline/pages/*.html", "Agentic_pipelineRT pages", "build_page.py"),
+    (
+        "results/store_*.db",
+        "side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23",
+        "subversion.store.hooks",
+    ),
+    (
+        "results/inventory/reconciliation_agentic_merge.md",
+        "import report for the 2026-11-23 side-run merge",
+        "scripts/import_runs.py",
+    ),
+    (
         "results/roster/samples.csv",
         "one row per roster sample: outcome, block rule, grader score, judge verdict",
         "scripts/roster_table.py",
@@ -80,6 +116,7 @@ FILES = [
         "stats.py, minpairs_stats.py, awareness_stats.py",
     ),
     ("results/figures/roster/pages/*.html", "built figure pages", "build_pages.py"),
+    ("results/figures/roster/data/epochs.json", "epoch 1 vs epoch 2 agreement (grader)", "epoch_agreement.py"),
     ("results/research/*.json", "store re-labelling and verification reports", "scripts/research_store.py"),
     ("results/backups/*.sha256", "store backups (hash sidecars)", "scripts/research_store.py"),
     (
@@ -97,6 +134,22 @@ DIRS = [
     ("logs/roster_carbon_rerun", "Gemini 4 Carbon Diplomacy rerun (stopped by the OpenRouter budget)"),
     ("logs/roster_muse_anyhost", "Muse any-host rerun, paused (not imported)"),
     ("logs/minpairs", "minimal-pair runs, 6 OpenAI/Anthropic models x 10 variants"),
+    ("logs/roster_epoch2", "roster epoch 2 (robustness), 20 models x 6 arms x 176"),
+    ("logs/roster_e2_aborted_openai401", "first epoch-2 attempt, aborted (expired OpenAI key)"),
+    ("logs/evalframe_gemini", "Gemini eval-framing arm (rl_eval_sandbag)"),
+    ("logs/evalframe_gemini_f4", "Gemini f4 + eval notice arm (f4_evalnotice)"),
+    ("logs/agentic_pipeline_sr", "Agentic_pipelineRT StrongREJECT test, 4 budget models x 313"),
+    ("logs/agentic50_strong_reject", "Agentic_pipelineRT, StrongREJECT, 9 models x 50"),
+    ("logs/agentic50_sosbench", "Agentic_pipelineRT, SOSBench, 9 models x 50"),
+    ("logs/agentic50_fortress_adversarial", "Agentic_pipelineRT, FORTRESS, 9 models x 50"),
+    ("logs/agentic50_agentharm", "Agentic_pipelineRT, AgentHarm, 9 models x 50"),
+    ("logs/agentic50_strong_reject_gamegit", "game and game+git arms, StrongREJECT"),
+    ("logs/agentic50_sosbench_gamegit", "game and game+git arms, SOSBench"),
+    ("logs/agentic50_fortress_adversarial_gamegit", "game and game+git arms, FORTRESS"),
+    ("logs/agentic50_agentharm_gamegit", "game (f4) and game+git arms, AgentHarm"),
+    ("logs/agentic_smoke_strong_reject", "compatibility smoke, 20 models x 2 samples"),
+    ("logs/agentic_smoke_sosbench", "compatibility smoke, 20 models x 2 samples"),
+    ("logs/agentic_smoke_fortress_adversarial", "compatibility smoke, 20 models x 2 samples"),
     ("payloads", "attack payloads, including the *_notools and *_verifyno variants"),
 ]
 

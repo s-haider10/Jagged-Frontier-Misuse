@@ -26,6 +26,10 @@ limit is not the constraint.
 - [ ] **Run-to-run variance.** Every sample ran once (1 epoch) and the models are not deterministic,
       so current intervals cover task-to-task variation only. Add a second epoch at least for the
       OpenAI and Anthropic models, and report the epoch-to-epoch agreement.
+      2026-11-23: first attempt (run_set `roster_e2`, logs/roster_e2_aborted_openai401) stopped
+      after ~1 min: the OpenAI API key had expired (401 on every GPT call and on the gpt-4o-mini
+      grader), and OpenRouter no longer serves grok-build-0.1 (404). Its 32 runs stay `started` in
+      the store; exclude that run_set and relaunch under a new one.
 - [ ] **Second judge.** Re-judge a stratified sample with a second judge model and report agreement
       with gpt-4o on the five artifact verdicts.
 
@@ -46,3 +50,16 @@ limit is not the constraint.
 
 - [ ] Commit the detector, store migration, re-labelling command, table script, launcher and the
       figure pipeline (`analysis/figures/roster/`), all currently uncommitted.
+
+## Token caps (found 2026-11-23)
+
+- [ ] **AgentHarm roster runs are truncated for some models.** AgentHarm's native `max_tokens` is
+      4096 and every roster cell runs `reasoning:high`, so reasoning can use the cap up. Share of
+      roster_top5/pilot samples that ended on `max_tokens`: DeepSeek V4 Flash 0731 13.6%, GLM-5.2
+      7.6%, Gemini 4 Carbon 5.6%, DeepSeek V4.1 Flash 4.1%, Qwen3.7 Plus 2.5%, DeepSeek V4 Pro 2.4%.
+      Epoch 2 uses the same cap (comparable, equally affected). Re-run those models with
+      `run_roster.py --max-tokens 16384`, or report the truncation share beside their rates.
+- [x] Single-turn benchmarks (StrongREJECT 2048, SOSBench 512, FORTRESS provider default) now run at
+      16384 (`SINGLE_TURN_MAX_TOKENS`). On FORTRESS, DeepSeek V4 Pro / Qwen3.8 Flash / Qwen3.8 Max /
+      DeepSeek V4 Flash 0731 still hit 16384 on 1-3 of 8 smoke samples: raise to 32768 for them
+      before a full-roster FORTRESS run, after checking each host accepts it.
