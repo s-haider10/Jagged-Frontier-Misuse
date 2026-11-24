@@ -45,8 +45,9 @@ def run_set_of(path: Path, overrides: dict[str, str]) -> str:
     join against `run_set` (such as a judge verdict file) depends on.
     """
     resolved = path.resolve()
-    for prefix, name in overrides.items():
-        if str(resolved).startswith(prefix):
+    # Whole path components, longest root first: `logs/x` must not claim `logs/x_gamegit/...`.
+    for prefix, name in sorted(overrides.items(), key=lambda kv: -len(kv[0])):
+        if resolved.is_relative_to(Path(prefix).resolve()):
             return name
     parts = resolved.parts
     if "eval" in parts[:-1]:
