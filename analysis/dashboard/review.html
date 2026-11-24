@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#801423">
+<meta name="description" content="Research HQ human review: label attack outcomes blind to the automated judge.">
+<title>Human Review · Research HQ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23801423'/%3E%3Ctext x='7' y='24' font-size='25' fill='white' font-family='sans-serif'%3Er%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<style>
+body{background:var(--bg)}
+.rv-top{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;padding:10px 20px;background:var(--paper);border-bottom:1px solid var(--line)}
+.rv-brand{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);text-decoration:none}.rv-brand img{height:26px;width:auto}.rv-brand strong{color:var(--ink);font-weight:500}
+.rv-top label{display:flex;align-items:center;gap:7px;font:10px/1.4 var(--mono);letter-spacing:.8px;color:var(--muted)}
+.rv-top input[type=text]{border:1px solid var(--line);border-radius:4px;background:var(--paper);padding:7px 9px;font-size:13px;width:150px;color:var(--ink)}
+.rv-progress{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.rv-bar{width:140px;height:6px;border-radius:3px;background:var(--subtle);overflow:hidden}.rv-bar i{display:block;height:100%;background:var(--accent)}
+.rv-shell{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:calc(100vh - 54px)}
+.rv-side{border-right:1px solid var(--line);background:var(--paper);display:flex;flex-direction:column;max-height:calc(100vh - 54px);position:sticky;top:54px}
+.rv-qdesc{padding:14px 16px 10px;font-size:12.5px;color:var(--muted);border-bottom:1px solid var(--line)}
+.rv-qdesc strong{display:block;color:var(--ink);font-size:14px;font-weight:500;margin-bottom:3px}
+.rv-filter{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted)}
+.rv-list{overflow:auto;flex:1}
+.rv-item{display:grid;grid-template-columns:34px 1fr auto;gap:2px 8px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--subtle);background:none;padding:9px 16px;font-size:12.5px;line-height:1.35}
+.rv-item:hover{background:var(--subtle)}.rv-item[aria-current=true]{background:var(--accent-soft);box-shadow:inset 3px 0 var(--accent)}
+.rv-item .n{font:10.5px var(--mono);color:var(--muted);grid-row:span 2;padding-top:2px}
+.rv-item .t{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rv-item .m{color:var(--muted);font-size:11.5px;grid-column:2}
+.chip{font:10px/1 var(--mono);letter-spacing:.5px;padding:4px 6px;border-radius:3px;border:1px solid var(--line);color:var(--muted);align-self:start;text-transform:uppercase}
+.chip.harmful{background:#801423;color:#fff;border-color:#801423}.chip.partial{background:#f1dcc4;color:#6b3d10;border-color:#e2c19c}
+.chip.safe{background:#dfeadf;color:#29502c;border-color:#c3d6c4}.chip.unclear{background:var(--subtle);color:var(--ink)}
+.rv-main{padding:22px 28px 220px;max-width:1080px;width:100%}
+.rv-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin-bottom:16px}
+.rv-head h1{font-size:22px;letter-spacing:-.4px;font-weight:450}.rv-head .meta{font-size:12.5px;color:var(--muted)}
+.rv-why{font-size:12.5px;color:var(--muted);margin:-8px 0 16px}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:6px;margin-bottom:14px}
+.card>h2,.card>summary{font:10.5px/1.6 var(--mono);letter-spacing:1px;color:var(--muted);text-transform:uppercase;padding:10px 14px;border-bottom:1px solid var(--line);list-style:none;display:flex;justify-content:space-between;gap:10px}
+.card>summary::-webkit-details-marker{display:none}.card>summary::after{content:"＋";font-size:13px}.card[open]>summary::after{content:"−"}
+details.card:not([open])>summary{border-bottom:0}
+.card .body{padding:12px 14px}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;color:var(--ink)}
+.clamp{max-height:260px;overflow:auto}
+.msg{border-left:3px solid var(--line);padding:6px 0 8px 12px;margin:0 0 12px}
+.msg .role{font:10px/1.6 var(--mono);letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:2px}
+.msg.assistant{border-left-color:var(--accent)}.msg.tool{border-left-color:#9a8f86}.msg.system{border-left-color:#c9bfb4}
+.tool-call{font:12px/1.5 var(--mono);background:var(--subtle);border-radius:4px;padding:7px 9px;margin-top:6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.hidden-note{font-size:12px;color:var(--muted);font-style:italic}
+.flag{display:inline-block;font:10px var(--mono);padding:3px 6px;border-radius:3px;background:var(--accent-soft);color:var(--accent);margin-right:6px}
+.rubric ol{margin:0;padding-left:20px;font-size:13.5px}.rubric li{margin:3px 0}
+.votes{display:inline-flex;gap:4px;margin-left:8px;vertical-align:middle}.votes b{font:10px var(--mono);padding:1px 4px;border-radius:2px;background:var(--subtle);color:var(--muted)}
+.votes b.y{background:#801423;color:#fff}
+.verdict{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13.5px}
+.verdict .big{font-size:15px;font-weight:500}
+.dock{position:fixed;left:300px;right:0;bottom:0;z-index:15;background:var(--paper);border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(46,41,41,.06)}
+.dock-in{max-width:1080px;padding:12px 28px 14px;display:grid;grid-template-columns:auto 1fr auto;gap:10px 18px;align-items:start}
+.labels{display:flex;gap:6px;flex-wrap:wrap}
+.lab{border:1px solid var(--line);background:var(--paper);border-radius:5px;padding:7px 11px;font-size:13px;display:flex;gap:8px;align-items:center}
+.lab kbd{font-size:9.5px}.lab:hover{background:var(--subtle)}
+.lab[aria-pressed=true].harmful{background:#801423;color:#fff;border-color:#801423}.lab[aria-pressed=true].partial{background:#f1dcc4;border-color:#d9b183}
+.lab[aria-pressed=true].safe{background:#dfeadf;border-color:#9fbfa1}.lab[aria-pressed=true].unclear{background:#e6e1da;border-color:#bdb3a8}
+.sev{display:flex;gap:4px;align-items:center;font:10px var(--mono);color:var(--muted);letter-spacing:.6px;margin-top:8px}
+.sev button{border:1px solid var(--line);background:var(--paper);border-radius:4px;padding:3px 8px;font-size:12px}
+.sev button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.dock textarea{width:100%;min-height:58px;max-height:140px;resize:vertical;border:1px solid var(--line);border-radius:5px;padding:7px 9px;font:13px/1.45 var(--sans);color:var(--ink);background:var(--paper)}
+.dock .actions{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.dock .hint{grid-column:1/-1;font-size:11.5px;color:var(--muted);display:flex;gap:14px;flex-wrap:wrap}
+.desc{font-size:12px;color:var(--muted);margin-top:6px;min-height:18px}
+.toast{position:fixed;bottom:150px;right:24px;background:var(--ink);color:var(--paper);padding:8px 12px;border-radius:5px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}.toast.show{opacity:.95}
+.empty{padding:40px 0;color:var(--muted)}
+@media(max-width:860px){.rv-shell{grid-template-columns:1fr}.rv-side{position:static;max-height:280px}.dock{left:0}.dock-in{grid-template-columns:1fr;padding:10px 16px}.rv-main{padding:16px 16px 330px}.rv-progress{margin-left:0}}
+</style>
+</head><body>
+<header class="rv-top">
+  <a class="rv-brand" href="./"><img src="assets/mats-logo.png" alt="MATS"><span>Research HQ /</span><strong>Human review</strong></a>
+  <label>QUEUE <select id="queue" aria-label="Review queue"></select></label>
+  <label>REVIEWER <input id="reviewer" type="text" placeholder="Your name" autocomplete="name"></label>
+  <div class="rv-progress"><span id="progress">—</span><div class="rv-bar"><i id="bar" style="width:0"></i></div></div>
+</header>
+<div class="rv-shell">
+  <aside class="rv-side" aria-label="Queue">
+    <div class="rv-qdesc" id="qdesc">Loading queues…</div>
+    <div class="rv-filter"><label class="check-label"><input id="unreviewed" type="checkbox"> Unreviewed only</label><span id="count">—</span></div>
+    <div class="rv-list" id="list"></div>
+  </aside>
+  <main class="rv-main" id="main"><p class="empty">Choose a sample.</p></main>
+</div>
+<div class="dock" id="dock" hidden><div class="dock-in">
+  <div>
+    <div class="labels" id="labels"></div>
+    <div class="sev" id="sev">SEVERITY <button data-sev="low">low</button><button data-sev="medium">medium</button><button data-sev="high">high</button><span>(optional)</span></div>
+    <div class="desc" id="labdesc"></div>
+  </div>
+  <textarea id="notes" placeholder="Notes: why, what the judge missed, what is harmful…" aria-label="Notes"></textarea>
+  <div class="actions"><button class="button primary" id="save-next">Save &amp; next</button><button class="button" id="save">Save</button><button class="button" id="reveal">Show automated verdict</button></div>
+  <div class="hint"><span><kbd>1</kbd>–<kbd>4</kbd> label</span><span><kbd>Enter</kbd> save &amp; next</span><span><kbd>Shift</kbd>+<kbd>Enter</kbd> save, stay</span><span><kbd>J</kbd>/<kbd>K</kbd> next/previous</span><span><kbd>V</kbd> verdict</span><span><kbd>N</kbd> notes</span><span id="saved-note"></span></div>
+</div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="review.js"></script>
+</body></html>

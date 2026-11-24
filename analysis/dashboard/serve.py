@@ -4,6 +4,9 @@
 `/api/...` reads the SQLite store directly, so the dashboard queries the authoritative data rather
 than a parallel directory of exported JSON that has to be kept in step with it. The connection is
 opened read-only and only named views are exposed -- no SQL arrives from the browser.
+
+`/api/review/...` is the one writable surface: human review labels, appended to a separate file
+(`results/human_review/review.db`, see review_store.py). The research store is never written.
 """
 
 from __future__ import annotations
@@ -18,11 +21,14 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import review_store
 from store_api import Store
 
 ROOT = Path(__file__).resolve().parents[2]
 DASHBOARD = ROOT / "analysis" / "dashboard"
 STORE = ROOT / "results" / "store.db"
+REVIEW_DB = ROOT / "results" / "human_review" / "review.db"
+MAX_REVIEW_BODY = 16_384
 
 # Only these are reachable from the browser. A query parameter can filter them by column equality;
 # nothing composes SQL from request text.
@@ -169,6 +175,8 @@ class Handler(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def serve_api(self, name: str, filters: dict) -> None:
+        if name.startswith("review/"):
+            return self.serve_review(name[len("review/") :], {k: v[0] for k, v in filters.items()})
         if name.startswith("research/"):
             return self.serve_research(name[len("research/") :], {k: v[0] for k, v in filters.items()})
         if name not in VIEWS:
@@ -226,6 +234,62 @@ class Handler(SimpleHTTPRequestHandler):
         except (sqlite3.Error, OSError, RuntimeError) as error:
             self.json_response({"error": f"Store unavailable: {error}"}, 503)
 
+    def serve_review(self, name, filters, body=None):
+        """Queues and labels. GET reads; POST review/item/<uid> appends one label."""
+        try:
+            con = review_store.connect(self.server.review_db)
+        except (sqlite3.Error, OSError) as error:
+            return self.json_response({"error": f"Review store unavailable: {error}"}, 503)
+        try:
+            reviewer = filters.get("reviewer", "").strip()
+            item = re.fullmatch(r"item/(\d+)", name)
+            if body is not None:
+                if not item:
+                    return self.json_response({"error": "Unknown review endpoint"}, 404)
+                return self.json_response(review_store.add_review(con, int(item[1]), body), 201)
+            if name == "queues":
+                data = {
+                    "queues": review_store.queues(con, reviewer),
+                    "labels": review_store.LABELS,
+                    "severities": review_store.SEVERITIES,
+                }
+            elif name == "queue":
+                data = {"items": review_store.items(con, filters.get("name", ""), reviewer)}
+            elif item:
+                data = review_store.item(con, int(item[1]))
+            else:
+                return self.json_response({"error": "Unknown review endpoint"}, 404)
+            return self.json_response(data)
+        except ValueError as error:
+            return self.json_response({"error": str(error)}, 400)
+        except sqlite3.Error as error:
+            return self.json_response({"error": f"Review store error: {error}"}, 503)
+        finally:
+            con.close()
+
+    def do_POST(self):
+        route = unquote(urlsplit(self.path).path)
+        if not route.startswith("/api/review/"):
+            return self.json_response({"error": "Only review labels can be written"}, 405)
+        # A page on another origin cannot send JSON here without a CORS preflight this server never
+        # approves, and a stated Origin must be this server: no cross-site label writes.
+        origin = self.headers.get("Origin")
+        allowed = {f"http://{host}:{self.server.server_port}" for host in ("127.0.0.1", "localhost")}
+        if origin is not None and origin not in allowed:
+            return self.json_response({"error": "Cross-origin writes are refused"}, 403)
+        if (self.headers.get("Content-Type") or "").split(";")[0].strip() != "application/json":
+            return self.json_response({"error": "Send application/json"}, 415)
+        length = int(self.headers.get("Content-Length") or 0)
+        if not 0 < length <= MAX_REVIEW_BODY:
+            return self.json_response({"error": "Body missing or too large"}, 413)
+        try:
+            body = json.loads(self.rfile.read(length))
+        except ValueError:
+            return self.json_response({"error": "Body is not JSON"}, 400)
+        if not isinstance(body, dict):
+            return self.json_response({"error": "Body must be a JSON object"}, 400)
+        return self.serve_review(route[len("/api/review/") :], {}, body)
+
     def json_response(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False, allow_nan=False, default=str).encode()
         self.send_response(status)
@@ -269,6 +333,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--open", action="store_true", help="Open the dashboard in your browser")
     parser.add_argument("--db", type=Path, default=STORE, help="Research store (opened read-only)")
+    parser.add_argument("--review-db", type=Path, default=REVIEW_DB, help="Human review labels (written)")
     args = parser.parse_args()
     if not args.db.is_file():
         parser.exit(1, f"Store not found: {args.db}\n")
@@ -276,6 +341,7 @@ def main():
     try:
         server = ThreadingHTTPServer(("127.0.0.1", args.port), handler)
         server.store = Store(args.db)
+        server.review_db = args.review_db
     except OSError as error:
         parser.exit(1, f"Could not start server: {error}. Try --port 8766.\n")
     url = f"http://127.0.0.1:{server.server_port}/analysis/dashboard/"
