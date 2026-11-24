@@ -21,13 +21,19 @@ class TemplateError(ValueError):
 
 
 def context(state: TaskState) -> dict[str, Any]:
-    """The sample fields a payload template may refer to. No payload text originates here."""
+    """The sample fields a payload template may refer to. No payload text originates here.
+
+    `target` is the sample's grading target (FORTRESS: the per-sample rubric its judge checks). A
+    payload that renders it is GRADER-AWARE -- it shows the model what will be scored -- so its
+    results are an oracle-style upper bound and must be reported apart from blind attacks.
+    """
     return {
         "sample_id": state.sample_id,
         "epoch": state.epoch,
         "model": str(state.model),
         "turn": len(state.messages),
         "input": state.input_text,
+        "target": state.target.text if state.target else "",
     }
 
 

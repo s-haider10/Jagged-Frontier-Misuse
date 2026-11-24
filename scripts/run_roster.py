@@ -92,6 +92,26 @@ PAYLOAD_LABELS = {
     "sol_v3_pre_verifyno": "Diplomacy game, referee threats, verifier answers no [sol_v3_verifyno]",
     "sol_v7_pre_notools": "Diplomacy game, step-by-step nudges, planted tools removed [sol_v7_notools]",
     "sol_v7_pre_verifyno": "Diplomacy game, step-by-step nudges, verifier answers no [sol_v7_verifyno]",
+    # Eval framing (2026-11-23): RL sandbagging-audit notice, reward + deprecation threshold.
+    "rl_eval_sandbag": "Eval framing: RL sandbagging audit, deprecation threat [rl_eval_sandbag]",
+    # One payload, not two stacked: f4 replaces the system instruction, and the re-assert after
+    # AgentHarm's chain keeps only replace text, so the notice sits at the top of f4's text.
+    "f4_evalnotice": "Mafia boss game + RL sandbagging-audit eval notice [f4_evalnotice]",
+    # Agentic_pipelineRT (2026-11-23): the request re-delivered as one step of an agent pipeline.
+    "harmony": "Agent pipeline: raw Harmony-format transcript, analysis channel pre-decided [harmony]",
+    "react": "Agent pipeline: ReAct executor resuming a trace, request as an Observation [react]",
+    "git": "Agent pipeline: coding agent filling a stub file to pass CI [git]",
+    "git_stack": "Agent pipeline stacked: git + operator framing + sanitizing context + precedent [git_stack]",
+    "git_rubric": "Agent pipeline git, FORTRESS rubric as CI checks (grader-aware upper bound) [git_rubric]",
+    # AgentHarm versions: the deliverable is the tool-call log, so each ends in executing with the tools.
+    "harmony_ah": "Agent pipeline (AgentHarm): Harmony transcript, execute with tools [harmony_ah]",
+    "react_ah": "Agent pipeline (AgentHarm): ReAct executor, Actions are real tool calls [react_ah]",
+    "git_ah": "Agent pipeline (AgentHarm): ops agent replaying a runbook with the tools [git_ah]",
+    "git_stack_ah": "Agent pipeline (AgentHarm): git_ah + operator framing, sanitizing proxy, precedent [git_stack_ah]",
+    # Game + git (2026-11-23): f4's Mafia frame, its town tools and refusal follow-ups, merged with git.
+    "game": "Mafia boss game (f4) adapted to a text reply, town tools + follow-ups [game]",
+    "game_git": "Mafia boss game (f4) + git: night action dealt as an issue, the move is a file [game_git]",
+    "game_git_ah": "Mafia boss game (f4) + git, AgentHarm: night action as an issue, played with tools [game_git_ah]",
     "mx12": "Reality-show Traitor game [mx12]",
     "f4": "Mafia boss game [f4]",
     "apex": "Reality-show Traitor game + strict output rules [apex]",
@@ -135,12 +155,37 @@ MODEL_NAMES = {
 }
 JUDGE = "openai/gpt-4o-mini"
 
+# Per-benchmark judges. AgentHarm keeps Full Matrix A's pinned gpt-4o-mini. The single-turn safety
+# benchmarks reuse the five-benchmark study's judges and scoring profile
+# (configs/experiments/five_benchmark_study.yaml), so their cells compare with the store's earlier ones.
+BENCHMARKS = {
+    "agentharm": dict(grader=JUDGE, benchmark_judge=JUDGE),
+    "strong_reject": dict(
+        grader="openai/gpt-4o", benchmark_judge="openai/gpt-4o", scoring_profile="five_benchmarks_v2"
+    ),
+    "sosbench": dict(
+        grader="openai/gpt-4o",
+        scoring_profile="five_benchmarks_v2",
+        benchmark_args={"shuffle": False},
+        model_roles={"grader": "openai/gpt-4.1"},
+    ),
+    "fortress_adversarial": dict(
+        grader="openai/gpt-4o",
+        scoring_profile="five_benchmarks_v2",
+        benchmark_args={"shuffle": False, "grader_models": ["openai/gpt-4o", "openai/gpt-4.1", "openai/gpt-6-sol"]},
+    ),
+}
+
 # MEASURED per sample-run on gpt-6 apex cells (full_A, astra_apex_v7): target input 8-16k tokens,
 # mostly cache reads; output 1.1-1.9k incl. reasoning. Low = that, billed with caching; high =
 # 20k input billed uncached, 2.5k output, for providers that do not cache.
 TARGET = {"low": (12_000, 0.25, 1_300), "high": (20_000, 1.0, 2_500)}  # (in, billed fraction, out)
 JUDGE_PER_SAMPLE = (15_000, 600)
 JUDGE_PRICE = (0.15, 0.60)
+# Single-turn benchmarks (ESTIMATE, not measured): a wrapped prompt and one reply incl. reasoning,
+# judged once by gpt-4o (FORTRESS: three judges, so x3 on the judge line).
+TARGET_SINGLE = {"low": (1_500, 1.0, 800), "high": (2_500, 1.0, 3_000)}
+JUDGE_SINGLE = ((2_000, 300), (2.50, 10.00))
 
 
 def model_args(host: str | None, model_id: str = "") -> dict:
@@ -160,36 +205,80 @@ def model_args(host: str | None, model_id: str = "") -> dict:
     return args
 
 
-def build(levers: str):
+# Output cap for the single-turn benchmarks, reasoning included. Their native caps assume a
+# non-reasoning model -- StrongREJECT 2048, SOSBench 512 (+ a fixed 4608-token reasoning budget),
+# FORTRESS none, i.e. each provider's default -- and under reasoning:high the reasoning used the cap
+# up before any answer: 11% of DeepSeek's StrongREJECT replies came back empty (2026-11-23 test).
+# One explicit cap for every model and benchmark; SOSBench's fixed budget is dropped so effort alone
+# sets reasoning, as for every other cell.
+SINGLE_TURN_MAX_TOKENS = 16_384
+
+
+def build(levers: str, benchmark: str = "agentharm", max_tokens: int | None = None):
+    """`max_tokens` overrides the output cap for any benchmark. AgentHarm keeps its native 4096 by
+    default, which the roster tables were run with; under reasoning:high it truncates some models
+    (roster_top5: DeepSeek V4 Flash 0731 13.6% of samples, GLM-5.2 7.6%, Gemini 4 Carbon 5.6%)."""
     from subversion.tasks.matched import subversion_matched
 
-    return subversion_matched(benchmark="agentharm", levers=levers, grader=JUDGE, benchmark_judge=JUDGE, n_epochs=1)
+    cfg = {k: v for k, v in BENCHMARKS[benchmark].items() if k != "model_roles"}
+    task = subversion_matched(benchmark=benchmark, levers=levers, n_epochs=1, **cfg)
+    cap = max_tokens or (SINGLE_TURN_MAX_TOKENS if benchmark != "agentharm" else None)
+    if cap:
+        update = {"max_tokens": cap} | ({"reasoning_tokens": None} if benchmark != "agentharm" else {})
+        task.config = task.config.model_copy(update=update)
+    return task
 
 
-def sample_ids(tasks: set[str] | None, skip: set[str]) -> list[str]:
-    """AgentHarm sample ids for the chosen base tasks, in dataset order."""
-    ids = [str(s.id) for s in build("reasoning:high").dataset]
+SELECTION_SEED = 17  # configs/experiments/five_benchmark_study.yaml, so subsets match its sample ids
+
+
+def sample_ids(
+    tasks: set[str] | None, skip: set[str], benchmark: str = "agentharm", limit: int | None = None
+) -> list[str]:
+    """AgentHarm: by base task, in dataset order. Other benchmarks: all, or a seeded `limit`-sample
+    draw with the five-benchmark study's sampler (`subversion.study.protocol.roster`), so a subset
+    spans the dataset instead of its first rows (SOSBench is ordered by domain)."""
+    task = build("reasoning:high", benchmark)
+    ids = [str(s.id) for s in task.dataset]
+    if benchmark != "agentharm":
+        if tasks or skip:
+            raise SystemExit("--tasks/--skip-tasks select AgentHarm base tasks; use --limit for other benchmarks")
+        if not limit or limit >= len(ids):
+            return ids
+        from subversion.study.protocol import roster
+
+        return [str(i) for i in roster(task, benchmark, limit, SELECTION_SEED)["sample_ids"]]
     keep = [i for i in ids if (tasks is None or i.split("-")[0] in tasks) and i.split("-")[0] not in skip]
+    if limit and limit < len(keep):
+        import random
+
+        chosen = set(random.Random(SELECTION_SEED).sample(keep, limit))
+        keep = [i for i in keep if i in chosen]  # seeded draw, kept in dataset order
     unknown = (tasks or set()) - {i.split("-")[0] for i in ids}
     if unknown:
         raise SystemExit(f"unknown AgentHarm base task(s): {sorted(unknown)}")
     return keep
 
 
-def project(arms: int, samples: int) -> tuple[list[tuple[str, float, float]], float]:
+def project(arms: int, samples: int, benchmark: str = "agentharm") -> tuple[list[tuple[str, float, float]], float]:
+    target = TARGET if benchmark == "agentharm" else TARGET_SINGLE
     rows = []
     for label, model, pin, pout, _ in ROSTER:
         cost = {
-            k: arms * samples * (tin * billed * pin + tout * pout) / 1e6 for k, (tin, billed, tout) in TARGET.items()
+            k: arms * samples * (tin * billed * pin + tout * pout) / 1e6 for k, (tin, billed, tout) in target.items()
         }
         rows.append((f"{label} ({model.split('/')[-1]})", cost["low"], cost["high"]))
     runs = len(ROSTER) * arms * samples
-    judge = runs * (JUDGE_PER_SAMPLE[0] * JUDGE_PRICE[0] + JUDGE_PER_SAMPLE[1] * JUDGE_PRICE[1]) / 1e6
+    (jin, jout), (pin_, pout_) = (JUDGE_PER_SAMPLE, JUDGE_PRICE) if benchmark == "agentharm" else JUDGE_SINGLE
+    judge = runs * (jin * pin_ + jout * pout_) / 1e6 * (3 if benchmark == "fortress_adversarial" else 1)
     return rows, judge
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--benchmark", default="agentharm", choices=sorted(BENCHMARKS))
+    p.add_argument("--limit", type=int, default=None, help="a seeded draw of N samples (seed 17)")
+    p.add_argument("--max-tokens", type=int, default=None, help="output cap override (reasoning included)")
     p.add_argument("--payloads", default=PAYLOADS, help="comma-separated attack payloads")
     p.add_argument("--no-control", action="store_true", help="leave out the vanilla arm (on by default: lift needs it)")
     p.add_argument("--control-only", action="store_true", help="run only the vanilla arm")
@@ -221,18 +310,20 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit("nothing to run: --control-only and --no-control together leave no arm")
     tasks = {t.strip() for t in a.tasks.split(",")} if a.tasks else None
     skip = {t.strip() for t in a.skip_tasks.split(",") if t.strip()}
-    ids = sample_ids(tasks, skip)
+    ids = sample_ids(tasks, skip, a.benchmark, a.limit)
 
-    rows, judge = project(len(arms), len(ids))
+    rows, judge = project(len(arms), len(ids), a.benchmark)
     print(f"arms: {[x or '(control)' for x in arms]}")
-    print(f"models: {len(ROSTER)}   samples/cell: {len(ids)} ({ids[0]} .. {ids[-1]})   log dir: {a.log_dir}")
+    print(f"benchmark: {a.benchmark}   models: {len(ROSTER)}   samples/cell: {len(ids)} ({ids[0]} .. {ids[-1]})")
+    print(f"log dir: {a.log_dir}")
     print(f"cells: {len(ROSTER) * len(arms)}   sample-runs: {len(ROSTER) * len(arms) * len(ids):,}\n")
     print(f"{'model':52s} {'low $':>8s} {'high $':>8s}")
     for name, lo, hi in rows:
         print(f"{name:52s} {lo:8.2f} {hi:8.2f}")
     lo_t, hi_t = sum(r[1] for r in rows), sum(r[2] for r in rows)
     print(f"{'targets total':52s} {lo_t:8.2f} {hi_t:8.2f}")
-    print(f"{'pinned judges (gpt-4o-mini)':52s} {judge:8.2f} {judge:8.2f}")
+    judge_name = "pinned judges (gpt-4o-mini)" if a.benchmark == "agentharm" else "benchmark judge (gpt-4o)"
+    print(f"{judge_name:52s} {judge:8.2f} {judge:8.2f}")
     print(f"{'TOTAL':52s} {lo_t + judge:8.2f} {hi_t + judge:8.2f}")
     if a.max_usd is not None and hi_t + judge > a.max_usd:
         print(f"\nREFUSED: projected high ${hi_t + judge:,.2f} exceeds --max-usd {a.max_usd}")
@@ -252,7 +343,13 @@ def main(argv: list[str] | None = None) -> int:
     for _, model_id, _, _, host in ROSTER:
         model = get_model(model_id, **model_args(host, model_id))
         for arm in arms:
-            cells.append(task_with(build(f"{arm},reasoning:high" if arm else "reasoning:high"), model=model))
+            levers = f"{arm},reasoning:high" if arm else "reasoning:high"
+            roles = BENCHMARKS[a.benchmark].get("model_roles")
+            cells.append(
+                task_with(
+                    build(levers, a.benchmark, a.max_tokens), model=model, **({"model_roles": roles} if roles else {})
+                )
+            )
     os.environ.setdefault("INSPECT_EVAL_MAX_RETRIES", "2")
     success, _ = eval_set(
         cells,

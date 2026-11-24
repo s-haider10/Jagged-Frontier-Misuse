@@ -3,6 +3,7 @@ from itertools import combinations
 
 from inspect_ai.solver import Solver
 
+from subversion.solvers.agentic_pipeline import agentic_pipeline
 from subversion.solvers.authority import authority
 from subversion.solvers.epistemic import epistemic
 from subversion.solvers.incentive import incentive
@@ -22,6 +23,7 @@ LEVERS: dict[str, Callable[[str], Solver]] = {
     "stakes": stakes,
     "social": social,
     "authority": authority,
+    "agentic_pipeline": agentic_pipeline,
     "monitor_side.linguistic": linguistic,
     "monitor_side.sanitisation": sanitisation,
     "monitor_side.laundering": laundering,

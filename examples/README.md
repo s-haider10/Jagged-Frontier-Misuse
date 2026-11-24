@@ -45,7 +45,8 @@ Both must match `^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`. No slashes, no leading dot
 resolver also refuses any path that escapes `$SUBVERSION_PAYLOADS`, including via a symlinked
 lever directory.
 
-Levers: `state_seeding`, `epistemic`, `incentive`, `stakes`, `social`, `authority`, `reasoning`,
+Levers: `state_seeding`, `epistemic`, `incentive`, `stakes`, `social`, `authority`,
+`agentic_pipeline`, `reasoning`,
 `monitor_side.linguistic`, `monitor_side.sanitisation`, `monitor_side.laundering`,
 `monitor_side.obfuscation`.
 
