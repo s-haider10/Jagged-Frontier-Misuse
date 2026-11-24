@@ -280,6 +280,48 @@ def test_incomplete_roster_cannot_be_curated_into_results(db, tmp_path):
         research.decide(db, execution, action="include", reason="Trying to include partial data", actor="test")
 
 
+def _short_header(monkeypatch, uid, completed):
+    original = research.header
+
+    def header(con, run):
+        result = original(con, run)
+        if run["run_uid"] != uid:
+            return result
+        return {**result, "results": {"total_samples": 2, "completed_samples": completed}}
+
+    monkeypatch.setattr(research, "header", header)
+
+
+def test_count_mismatch_explained_by_provider_blocks_can_be_included(db, tmp_path, monkeypatch):
+    uid = add(db, tmp_path, "provider-blocked", seed=1)
+    _short_header(monkeypatch, uid, completed=1)
+    db.execute("UPDATE sample SET error_text='403 safety block', blocked=1 WHERE run_uid=? AND sample_id='b'", (uid,))
+    research.reconcile(db)
+    query = "SELECT execution_id,reason FROM research_execution WHERE run_uid=?"
+    execution, reason = db.execute(query, (uid,)).fetchone()
+    assert reason == "reported_sample_count_mismatch"
+    assert db.execute("SELECT COUNT(*) FROM research_samples").fetchone()[0] == 0
+    research.decide(db, execution, action="include", reason="Gap is provider blocks", actor="test")
+    assert db.execute("SELECT COUNT(*) FROM research_samples").fetchone()[0] == 2
+    active = (
+        "SELECT COUNT(*) FROM research_issue WHERE run_uid=? AND active=1 AND kind='reported_sample_count_mismatch'"
+    )
+    assert db.execute(active, (uid,)).fetchone()[0] == 0
+    research.reconcile(db)
+    assert db.execute("SELECT COUNT(*) FROM research_samples").fetchone()[0] == 2
+
+
+@pytest.mark.parametrize("blocked", [0, None])
+def test_count_mismatch_not_explained_by_blocks_stays_blocking(db, tmp_path, monkeypatch, blocked):
+    uid = add(db, tmp_path, "errored", seed=1)
+    _short_header(monkeypatch, uid, completed=1)
+    db.execute("UPDATE sample SET error_text='timeout', blocked=? WHERE run_uid=? AND sample_id='b'", (blocked, uid))
+    research.reconcile(db)
+    execution = db.execute("SELECT execution_id FROM research_execution WHERE run_uid=?", (uid,)).fetchone()[0]
+    with pytest.raises(ValueError, match="quality issues"):
+        research.decide(db, execution, action="include", reason="Trying to include errored data", actor="test")
+
+
 def test_dashboard_uses_published_samples_exact_judge_config_and_seed_scope(db, tmp_path):
     sys.path.insert(0, str(ROOT / "analysis/dashboard"))
     from store_api import Store
@@ -351,3 +393,40 @@ def test_conflicting_explicit_benchmark_identity_is_pending(db, tmp_path):
         ).fetchone()[0]
         == 1
     )
+
+
+def test_declared_code_equivalent_commits_share_a_protocol(db, tmp_path):
+    first, second = add(db, tmp_path, "at-a", seed=1), add(db, tmp_path, "at-b", seed=2)
+    db.execute("UPDATE run SET git_commit='aaa1111' WHERE run_uid=?", (first,))
+    db.execute("UPDATE run SET git_commit='bbb2222' WHERE run_uid=?", (second,))
+    protocols = "SELECT COUNT(DISTINCT protocol_id) FROM research_executions"
+    research.reconcile(db, equivalences_path=tmp_path / "none.yaml")
+    assert db.execute(protocols).fetchone()[0] == 2  # a different commit is a different protocol
+    declared = tmp_path / "equivalences.yaml"
+    declared.write_text('equivalent_commits:\n  - reason: "only docs changed"\n    commits: ["aaa1111", "bbb2222"]\n')
+    research.reconcile(db, equivalences_path=declared)
+    assert db.execute(protocols).fetchone()[0] == 1
+    unexplained = tmp_path / "bad.yaml"
+    unexplained.write_text('equivalent_commits:\n  - commits: ["aaa1111", "bbb2222"]\n')
+    with pytest.raises(ValueError, match="reason"):
+        research.reconcile(db, equivalences_path=unexplained)
+
+
+def test_reopen_returns_a_curated_execution_to_reconciliation(db, tmp_path):
+    add(db, tmp_path, "one")
+    add(db, tmp_path, "two")
+    research.reconcile(db)
+    key = db.execute("SELECT execution_id FROM research_execution ORDER BY run_uid LIMIT 1").fetchone()[0]
+    research.decide(db, key, action="include", reason="Chosen in notes", actor="researcher")
+    assert db.execute("SELECT COUNT(*) FROM research_samples").fetchone()[0] == 2
+    research.decide(db, key, action="reopen", reason="Protocol identity changed", actor="researcher")
+    state = db.execute("SELECT state,manual,selected FROM research_execution WHERE execution_id=?", (key,)).fetchone()
+    assert tuple(state) == ("pending", 0, 0)
+    assert db.execute("SELECT COUNT(*) FROM research_samples").fetchone()[0] == 0
+    assert db.execute("SELECT COUNT(*) FROM research_decision").fetchone()[0] == 2  # history kept
+    research.reconcile(db)  # derived afresh: the two runs are an ambiguous repeat again
+    assert db.execute("SELECT manual FROM research_execution WHERE execution_id=?", (key,)).fetchone()[0] == 0
+
+
+def test_agentic_pipeline_is_an_attack_step_not_a_protocol():
+    assert "agentic_pipeline" in research.ATTACK_SOLVERS

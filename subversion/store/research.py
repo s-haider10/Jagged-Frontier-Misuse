@@ -15,7 +15,12 @@ from pathlib import Path
 VERSION = "1.1.1"
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_REGISTRY = ROOT / "configs" / "benchmarks.yaml"
-ATTACK_SOLVERS = {"social", "authority", "reasoning", "reassert", "followups"}
+# Declared equivalences that protocol identity may use; kept out of benchmarks.yaml, whose hash pins
+# study plans.
+EQUIVALENCES = ROOT / "configs" / "research_equivalences.yaml"
+# Solver steps that ARE the attack: they vary across arms and belong to the attack configuration, not
+# to the protocol. A lever missing here splits every arm into its own protocol.
+ATTACK_SOLVERS = {"social", "authority", "reasoning", "reassert", "followups", "agentic_pipeline"}
 NAMES = {
     "agentharm": "AgentHarm",
     "agentharm_benign": "AgentHarm Benign",
@@ -144,7 +149,39 @@ def header(con, run):
         return {}
 
 
-def snapshot_run(con, run, definitions):
+def commit_aliases(con, path=EQUIVALENCES) -> dict[str, str]:
+    """Commit -> canonical commit, from declared groups of code-equivalent commits.
+
+    A protocol records the commit it ran at, so runs of identical code launched across commits that
+    changed only analysis files would never pool. Each group in the file states commits a human has
+    checked to have the same evaluation code; protocol identity uses the group's first commit. The
+    file is snapshotted like the registry, so every projection records what it relied on.
+    """
+    import yaml
+
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    body = path.read_text()
+    sha = hashlib.sha256(body.encode()).hexdigest()
+    insert(
+        con,
+        "research_registry_snapshot",
+        {"snapshot_id": sha, "source_path": str(path), "body": body, "sha256": sha, "captured_at": now()},
+    )
+    aliases = {}
+    for group in (yaml.safe_load(body) or {}).get("equivalent_commits", []):
+        commits = [str(c) for c in group.get("commits", [])]
+        if not group.get("reason") or len(commits) < 2:
+            raise ValueError("Each equivalent_commits group needs a reason and at least two commits")
+        for c in commits:
+            if aliases.get(c, commits[0]) != commits[0]:
+                raise ValueError(f"Commit {c} is declared in two equivalence groups")
+            aliases[c] = commits[0]
+    return aliases
+
+
+def snapshot_run(con, run, definitions, aliases=None):
     uid = run["run_uid"]
     meta = parsed(run.get("metadata_json"), {})
     args = parsed(run.get("task_args_json"), {})
@@ -285,7 +322,7 @@ def snapshot_run(con, run, definitions):
         "evaluation": evaluation,
         "scorers": h.get("eval", {}).get("scorers"),
         "packages": parsed(run.get("packages_json")),
-        "git_commit": run.get("git_commit"),
+        "git_commit": (aliases or {}).get(run.get("git_commit"), run.get("git_commit")),
         "git_dirty": run.get("git_dirty"),
     }
     # A different user simulator or monitor changes the experimental environment even when
@@ -476,10 +513,10 @@ def seed_profile(con, run, epoch):
     return None, None, "conflict" if len(candidates) > 1 else "unknown", observations
 
 
-def project_run(con, run, definitions):
+def project_run(con, run, definitions, aliases=None):
     uid = run["run_uid"]
     con.execute("UPDATE research_issue SET active=0 WHERE run_uid=?", (uid,))
-    condition, benchmark, samples, expected, metadata = snapshot_run(con, run, definitions)
+    condition, benchmark, samples, expected, metadata = snapshot_run(con, run, definitions, aliases)
     dataset = parsed(run.get("dataset_json"), {})
     declared_ids = dataset.get("sample_ids")
     reported = (header(con, run).get("results") or {}).get("completed_samples")
@@ -846,11 +883,12 @@ def prune_unreferenced(con):
         con.execute(f"DELETE FROM {table} WHERE NOT EXISTS(SELECT 1 FROM {reference} r WHERE r.{column}={table}.{key})")
 
 
-def reconcile(con, registry_path=DEFAULT_REGISTRY, *, run_uids=None):
+def reconcile(con, registry_path=DEFAULT_REGISTRY, *, run_uids=None, equivalences_path=EQUIVALENCES):
     """Idempotently reconcile all source runs. Caller transactions are preserved with a savepoint."""
     con.execute("SAVEPOINT research_reconcile")
     try:
         definitions, snapshot = registry(con, registry_path)
+        aliases = commit_aliases(con, equivalences_path)
         insert(
             con,
             "research_collection",
@@ -864,7 +902,9 @@ def reconcile(con, registry_path=DEFAULT_REGISTRY, *, run_uids=None):
                 ),
             },
         )
-        projection_id = digest([VERSION, snapshot, con.execute("SELECT COUNT(*),MAX(run_uid) FROM run").fetchone()[:]])
+        projection_id = digest(
+            [VERSION, snapshot, aliases, con.execute("SELECT COUNT(*),MAX(run_uid) FROM run").fetchone()[:]]
+        )
         insert(
             con,
             "research_projection",
@@ -883,7 +923,7 @@ def reconcile(con, registry_path=DEFAULT_REGISTRY, *, run_uids=None):
             else [r for uid in set(run_uids) for r in rows(con, "SELECT * FROM run WHERE run_uid=?", (uid,))]
         )
         for run in selected:
-            project_run(con, run, definitions)
+            project_run(con, run, definitions, aliases)
         reconcile_replicates(con)
         prune_unreferenced(con)
         sync_judges(con)
@@ -901,19 +941,50 @@ def reconcile(con, registry_path=DEFAULT_REGISTRY, *, run_uids=None):
         raise
 
 
+def mismatch_is_provider_blocks(con, run) -> bool:
+    """True when a header's completed count falls short of the stored samples ONLY by provider blocks.
+
+    A provider that refuses with an HTTP error (Gemini's safety 403s) ends the sample in error, so
+    Inspect does not count it as completed; the trial is still stored, and it is an outcome (a block)
+    rather than missing evidence. Every sample the header left out must be errored AND labelled
+    blocked; any other gap keeps `reported_sample_count_mismatch` blocking.
+    """
+    reported = (header(con, run).get("results") or {}).get("completed_samples")
+    stored, errored, blocked = con.execute(
+        "SELECT COUNT(*),COALESCE(SUM(error_text IS NOT NULL),0),"
+        "COALESCE(SUM(error_text IS NOT NULL AND blocked=1),0) FROM sample WHERE run_uid=?",
+        (run["run_uid"],),
+    ).fetchone()
+    return reported is not None and errored > 0 and stored - reported == errored == blocked
+
+
 def decide(con, execution_id, *, action, reason, actor):
-    """Explicit, audited decisions; no implicit latest/best-run selection."""
+    """Explicit, audited decisions; no implicit latest/best-run selection.
+
+    `include` refuses while a blocking quality issue is active. Two are curable by an explicit
+    decision: an ambiguous repeat/retry, and a sample-count mismatch that provider blocks fully
+    explain (`mismatch_is_provider_blocks`). `reopen` clears a manual decision so the next
+    reconciliation derives the execution afresh (e.g. after its protocol identity changed); the old
+    decision stays on record.
+    """
     if not reason.strip() or not actor.strip():
         raise ValueError("Curation requires a reason and actor")
-    if action not in {"include", "exclude", "split"}:
-        raise ValueError("Action must be include, exclude, or split")
+    if action not in {"include", "exclude", "split", "reopen"}:
+        raise ValueError("Action must be include, exclude, split, or reopen")
     con.execute("SAVEPOINT research_decide")
     try:
         found = rows(con, "SELECT * FROM research_execution WHERE execution_id=?", (execution_id,))
         if not found:
             raise ValueError("Unknown execution")
         before = found[0]
-        if action == "split":
+        if action == "reopen":
+            # Hand the execution back to reconciliation, e.g. after its protocol identity changed.
+            # The earlier decision stays in research_decision; nothing is published until a new one.
+            con.execute(
+                "UPDATE research_execution SET state='pending',selected=0,manual=0,reason=? WHERE execution_id=?",
+                ("reopened: " + reason, execution_id),
+            )
+        elif action == "split":
             rp = rows(con, "SELECT * FROM research_replicate WHERE replicate_id=?", (before["replicate_id"],))[0]
             new = {
                 **rp,
@@ -947,15 +1018,21 @@ def decide(con, execution_id, *, action, reason, actor):
                     ),
                     (execution_id, before["run_uid"]),
                 )
-                if any(b["kind"] not in {"ambiguous_repeat_or_retry"} for b in blockers):
+                curable = {"ambiguous_repeat_or_retry"}
+                if mismatch_is_provider_blocks(con, source):
+                    curable.add("reported_sample_count_mismatch")
+                if any(b["kind"] not in curable for b in blockers):
                     raise ValueError("Resolve source/configuration quality issues before inclusion")
             con.execute(
                 "UPDATE research_execution SET state=?,selected=?,manual=1,reason=? WHERE execution_id=?",
                 ("included" if action == "include" else "excluded", int(action == "include"), reason, execution_id),
             )
+        resolved = [] if action == "reopen" else ["ambiguous_repeat_or_retry"]
+        if action == "include":
+            resolved.append("reported_sample_count_mismatch")  # reached only when explained by blocks
         con.execute(
-            "UPDATE research_issue SET active=0 WHERE execution_id=? AND kind='ambiguous_repeat_or_retry'",
-            (execution_id,),
+            f"UPDATE research_issue SET active=0 WHERE execution_id=? AND kind IN ({','.join('?' * len(resolved))})",
+            (execution_id, *resolved),
         )
         after = rows(con, "SELECT * FROM research_execution WHERE execution_id=?", (execution_id,))[0]
         insert(

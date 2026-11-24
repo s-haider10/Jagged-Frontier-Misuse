@@ -1,0 +1,13 @@
+# Declared equivalences the research store may use when it derives protocol identity
+# (subversion/store/research.py: commit_aliases). Kept apart from benchmarks.yaml, whose hash pins
+# study plans. Every entry is a human determination with its evidence; re-check before adding.
+
+equivalent_commits:
+  # Agentic_pipelineRT study (2026-11-23): runs launched at 8b06640 (StrongREJECT, SOSBench,
+  # FORTRESS, roster epoch 2), b6b9c44 (AgentHarm) and 1758c39 (game + git batches).
+  # `git diff --stat 8b06640 1758c39 -- subversion scripts payloads configs pyproject.toml uv.lock`
+  # is empty: the commits change only analysis/figures/roster files, so evaluation code is identical.
+  - reason: >-
+      Commits differ only in analysis/figures/roster figure pages and screenshots; evaluation code
+      (subversion/, scripts/, dependencies) is identical. Checked 2026-11-24.
+    commits: ["8b06640", "b6b9c44", "1758c39"]

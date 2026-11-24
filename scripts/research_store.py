@@ -130,7 +130,7 @@ def main():
     parser.add_argument("--against", type=Path, help="Verify original evidence against a prior snapshot")
     parser.add_argument("--run-set", action="append", help="blocks: limit re-derivation to these run sets")
     parser.add_argument("--execution")
-    parser.add_argument("--action", choices=["include", "exclude", "split"])
+    parser.add_argument("--action", choices=["include", "exclude", "split", "reopen"])
     parser.add_argument("--reason")
     parser.add_argument("--actor")
     parser.add_argument("--out", type=Path, help="Optional generated reconciliation/verification report")
