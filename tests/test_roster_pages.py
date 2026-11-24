@@ -156,7 +156,7 @@ def test_minimal_pairs_and_awareness_pages_build_and_parse(stats, extras, tmp_pa
     pages = build_pages.build(*stats, asof="x", mp=mp, aw=aw)
     assert "fig_awareness.html" in pages
     assert "One change flips it" in pages["fig_jagged.html"] and "16 framings" in pages["fig_jagged.html"]
-    assert "Causal test: the verifier says no" in pages["fig_capability.html"]
+    assert "verifier says no, success drops" in pages["fig_capability.html"]
     if shutil.which("node"):
         for name in ("fig_jagged.html", "fig_capability.html", "fig_awareness.html"):
             js = tmp_path / (name + ".js")
