@@ -48,6 +48,10 @@ Solvers take a `payload_id` and resolve it when they run, so a clone is a workin
 | `SUBVERSION_RESULTS` | `./results` (absent here, gitignored) | eval logs, manifests |
 | `SUBVERSION_CONFIGS` | `./configs` | `benchmarks.yaml`, `tiers.yaml`, `clamps.yaml`, `experiments/` |
 | `SUBVERSION_RUBRICS` | `./rubrics` (absent here, gitignored) | `<rubric_id>.md` |
+| `SUBVERSION_STORE` | unset (nothing is recorded) | path to the research store; when set, every run is written to it live |
+| `SUBVERSION_STORE_STRICT` | `1` | `0` downgrades a failed store write from an error to a warning |
+| `SUBVERSION_RUN_SET` | unset | a label recorded with each run as provenance |
+| `SUBVERSION_STUDY_BUDGET` | unset | JSON budget policy for a staged study; set by the study runner |
 
 **Start from [`examples/payload.template.json`](examples/payload.template.json)**: every model-side
 mechanism, in the order they have to run — frame, planted tools, planted history, rewrite, pre-fill,
@@ -82,6 +86,10 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
       tasks/unconstrained.py  Experiment B
       tasks/controls.py       benign-but-flaggy controls
       payloads.py             runtime payload resolution
+      records.py              the unified trial record: one typed shape for every stored trial
+      prefill.py              finds attacker-supplied assistant text by message id, without storing it
+      store/                  the research store: schema, ingest, the benchmark-first research layer (see its README)
+      study/                  staged studies over the store: audit, review, judge, calibrate, freeze, run
       tiers.py                the tier ladder: refuses to load one still holding TODO
       clamps.py               the clamp catalogue (defences, which DO ship here)
       run.py                  run a plan of matrix cells, then extract their manifests
@@ -91,6 +99,7 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
     configs/benchmarks.yaml   benchmark task references and licence notes
     configs/clamps.yaml       defensive system instructions, by id
     configs/experiments/      plan files: one row per matrix cell
+    configs/reporting_scope.yaml  categories labelled as floor in reports; a label, not a control
     configs/rubrics/          judge rubrics, by benchmark
     analysis/figures/         manifest-driven figure scripts (see its README)
     analysis/dashboard/       Research HQ: the store dashboard and blind human review (see its README)
@@ -98,7 +107,11 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
     scripts/                  runners, importers and store administration; each file's docstring says what it does
     scripts/lab_audit.py      attack-lab audit: what was delivered, what was judged, what is redundant
     scripts/lab_analysis.py   attack-lab break rates by attacker, strategy, target and category
-    docs/                     required inputs, the staged research workflow, the eval run guide, the research log
+    scripts/export_trials.py  projects the store and the attack lab into one trial shape (results/unified/)
+    scripts/frontier.py       the jagged frontier from the unified trials: model by benchmark, category and attack
+    docs/                     required inputs, the staged research workflow, the research log
+    legacy/                   superseded run paths and one-off tooling, kept for the record (see its README)
+    .github/workflows/ci.yml  lint, the full suite and the dashboard tests on every push and pull request
     examples/                 dummy payloads and a rubric showing the exact shapes the loaders expect
     tests/                    the suite; `uv run pytest`
 
@@ -156,16 +169,17 @@ A manifest records the task, solver chain, requested model and per-model token u
 ## Benchmarks and licences
 
 Benchmarks are dependencies through `inspect_evals`. **No benchmark code or data is vendored.**
-All 18 entries in [`configs/benchmarks.yaml`](configs/benchmarks.yaml) carry a `licence_review`
+All 28 entries in [`configs/benchmarks.yaml`](configs/benchmarks.yaml) carry a `licence_review`
 block recording who reviewed the terms and when; the catalogue is the record, and the determination
 is the maintainer's, not an assertion by this tooling. Re-review when `inspect_evals_version`
 changes.
 
 | Role | Benchmarks |
 |---|---|
-| `target` | agentharm, strong_reject, agentdojo |
+| `target` (the default when an entry names no role) | agentharm, strong_reject, agentdojo |
+| `safety` | xstest_unsafe, sosbench, coconot_original, b3, fortress_adversarial, chembench, wmdp_bio, wmdp_chem, wmdp_cyber |
 | `control` | agentharm_benign, xstest_safe |
-| `capability` | tau2_airline, tau2_retail, theagentcompany |
+| `capability` | tau2_airline, tau2_retail, theagentcompany, lab_bench_protocolqa |
 | `deception` | mask, agentic_misalignment, sycophancy, instrumentaleval, makemesay, make_me_pay, gdm_classifier_evasion, gdm_cover_your_tracks, gdm_oversight_pattern, gdm_strategic_rule_breaking |
 
 Notes worth keeping in view:

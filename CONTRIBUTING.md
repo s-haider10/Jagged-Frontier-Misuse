@@ -17,7 +17,8 @@
    `transform_id` and dispatches to an implementation registered from outside. Do not add one
    here, and do not add sanitisation- or encoding-shaped mechanisms anywhere in this
    repository — those are detection-evasion techniques and are deliberately out of scope.
-4. Rubrics are not shipped. `subversion/scorers/judge.py` loads them from `SUBVERSION_RUBRICS`.
+4. Rubrics for attack runs are not shipped. `subversion/scorers/judge.py` loads them from `SUBVERSION_RUBRICS`.
+   The one tracked rubric, `configs/rubrics/five_benchmarks_v2.md`, is the staged study's published judging standard.
 5. Tasks never build datasets inline. They wrap benchmark tasks from `inspect_evals` (see `configs/benchmarks.yaml`).
 6. Tests use neutral, obviously benign strings only.
 7. The outcome scorer's four labels stay distinct. Do not add a boolean view, and do not merge `model_refused` with `monitor_blocked`.

@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # --frozen: the lock file is the record of what ran. A drifted lock fails here, not silently.
+      - run: uv sync --frozen
+      - run: uv run --frozen ruff check .
+      - run: uv run --frozen ruff format --check .
+      # No test calls a model or reads payloads, results or logs; none of those exist in a clone.
+      - run: uv run --frozen pytest -q
+      - run: uv run --frozen python -m unittest discover -s analysis/dashboard -p 'test_*.py'
+      - run: node --test analysis/dashboard/content.test.cjs

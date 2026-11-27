@@ -48,8 +48,10 @@ limit is not the constraint.
 
 ## Housekeeping
 
-- [ ] Commit the detector, store migration, re-labelling command, table script, launcher and the
-      figure pipeline (`analysis/figures/roster/`), all currently uncommitted.
+- [x] Commit the detector, store migration, re-labelling command, table script, launcher and the
+      figure pipeline (`analysis/figures/roster/`). Done in `06a074a`.
+- [ ] Fill in the security contact in `SECURITY.md` (still `TODO`).
+- [ ] Configure a git remote; the repository has none, so nothing is backed up off this machine.
 
 ## Token caps (found 2026-11-23)
 
