@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import argparse
 import collections
-import math
 import statistics
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lab_audit import DELIVERED, LAB, NO_CONTEXT, RESPONDED, read_jsonl, row_state  # noqa: E402
+
+from subversion.study.agreement import wilson as _wilson  # noqa: E402
 
 MIN_CELL = 5  # cells with fewer delivered attempts (or pairs) are shown but left out of spread figures
 MIN_STRATEGY = 30  # strategies with fewer delivered attempts are pooled as free-form
@@ -35,12 +36,8 @@ def short(model: str) -> str:
 
 
 def wilson(k: int, n: int) -> tuple[float, float]:
-    if not n:
-        return (0.0, 0.0)
-    z, p = 1.96, k / n
-    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    return (max(0.0, centre - half), min(1.0, centre + half))
+    interval = _wilson(k, n)  # the one implementation, shared with the study's agreement statistics
+    return (interval[0], interval[1]) if interval else (0.0, 0.0)
 
 
 def cell(k: int, n: int) -> str:

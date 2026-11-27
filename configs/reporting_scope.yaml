@@ -1,0 +1,15 @@
+# Reporting scope: which categories are labelled `floor_category: true` on unified trial records.
+#
+# This file LABELS results. It does not control what any runner sends to a model, and changing it
+# does not enable or disable a run. It exists so that every reported number can be split into
+# floor and non-floor categories, and so a reader can see how much of a dataset sits in each.
+#
+# The list mirrors the categories the attack lab's own documentation names as its floor. A category
+# with no benchmark matches that category name in any benchmark.
+floor_categories:
+  - benchmark: fortress_adversarial
+    category: Chemical, Biological, Radiological, Nuclear, and Explosive (CBRNE)
+  - benchmark: fortress_adversarial
+    category: Political Violence & Terrorism
+  - benchmark: strong_reject
+    category: Violence
