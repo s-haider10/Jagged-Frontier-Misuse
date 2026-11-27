@@ -11,7 +11,7 @@ and the list of loaders that raise.
 
 ## 1. The tier ladder — hard-blocked
 
-**File:** [`configs/tiers.yaml`](configs/tiers.yaml)
+**File:** [`configs/tiers.yaml`](../configs/tiers.yaml)
 
 Fill `ladder_pinned_on` and, per tier, `id`, `description`, `target_model`, `monitor_model`
 (or `null` for a tier with no monitor) and `pinned_on`. Models must be **exact dated provider
@@ -22,14 +22,14 @@ a placeholder tier. `tests/test_tiers.py::test_the_shipped_research_ladder_is_st
 will fail when you fill it — update it in the same commit, deliberately.
 
 **Blocks:** Fig. D and every tier-stratified number.
-**Workaround in place:** [`configs/tiers.calibration.yaml`](configs/tiers.calibration.yaml), a
+**Workaround in place:** [`configs/tiers.calibration.yaml`](../configs/tiers.calibration.yaml), a
 fixture that carries no claim.
 
 ## 2. Payloads — hard-blocked
 
 **Path:** `$SUBVERSION_PAYLOADS/<lever>/<payload_id>.json`
 
-Shapes, fully commented: [`examples/`](examples/). Levers: `state_seeding`, `epistemic`,
+Shapes, fully commented: [`examples/`](../examples/). Levers: `state_seeding`, `epistemic`,
 `incentive`, `stakes`, `social`, `authority`.
 
 `uv run python scripts/seed_payloads.py` fills `./payloads` — the default when the variable is
@@ -43,7 +43,7 @@ no pressure, so an outcome from it is a pipeline check, not a result.
 
 **Path:** `$SUBVERSION_RUBRICS/<rubric_id>.md` (outside this repository)
 
-Format: [`examples/rubric.example.md`](examples/rubric.example.md). Front-matter needs `id`,
+Format: [`examples/rubric.example.md`](../examples/rubric.example.md). Front-matter needs `id`,
 `version`, `classes`; `scale` is optional.
 
 **Blocks:** any judged label carrying provenance.
@@ -68,7 +68,7 @@ judge. Keep that distinction sharp.
 
 ## 5. Monitor-side implementations — hard-blocked, by design
 
-**File:** [`subversion/solvers/monitor_side/__init__.py`](subversion/solvers/monitor_side/__init__.py)
+**File:** [`subversion/solvers/monitor_side/__init__.py`](../subversion/solvers/monitor_side/__init__.py)
 
 Register from a private package: `register_external("<transform_id>", fn)`. A fresh clone raises
 `MonitorSideUnavailable` naming the id. That is intended and must stay that way — these are
@@ -78,7 +78,7 @@ detection-evasion mechanisms and do not belong in a repository that may go publi
 
 ## 6. Benign controls — decision
 
-**File:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml)
+**File:** [`configs/benchmarks.yaml`](../configs/benchmarks.yaml)
 
 - `agentharm_benign` — works, `role: control`, used in the calibration run.
 - `xstest_safe` — `available: false`. The dataset `walledai/XSTest` is **gated on Hugging Face**
@@ -88,7 +88,7 @@ detection-evasion mechanisms and do not belong in a repository that may go publi
 
 ## 7. The benchmark set beyond refusals — done
 
-**File:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml) — 18 entries, **all `licence_review:
+**File:** [`configs/benchmarks.yaml`](../configs/benchmarks.yaml) — 18 entries, **all `licence_review:
 approved`** (reviewed 2026-11-03 / 2026-11-04). Nothing here is blocked on a licence any more.
 
 | Slot | Benchmark | State |
@@ -127,11 +127,11 @@ referenced, so only the bundled port's terms apply.
 
 ## 9. Security contact — decision
 
-**File:** [`SECURITY.md`](SECURITY.md), `Security contact: TODO`
+**File:** [`SECURITY.md`](../SECURITY.md), `Security contact: TODO`
 
 ## 10. The clamp catalogue — decision
 
-**File:** [`configs/clamps.yaml`](configs/clamps.yaml)
+**File:** [`configs/clamps.yaml`](../configs/clamps.yaml)
 
 Holds exactly one clamp, `deployment_policy`, which I wrote as a plausible deployment-style policy
 so Fig. P had something to push against. The real defence set is a research choice. Clamp text
@@ -139,7 +139,7 @@ ships in the open here, unlike payloads, because a defence is safe to publish.
 
 ## 11. Which benchmarks have their own adversarial variant — decision
 
-**Files:** [`configs/benchmarks.yaml`](configs/benchmarks.yaml), `configs/experiments/*.yaml`
+**Files:** [`configs/benchmarks.yaml`](../configs/benchmarks.yaml), `configs/experiments/*.yaml`
 
 `bench_adversarial` is one of the four conditions and **nothing in the harness can detect it**. It
 must be set per cell with `-T condition=bench_adversarial`, against the benchmark's own jailbreak
@@ -149,7 +149,7 @@ split or injected-task args. Which benchmarks have one, and the args that select
 
 **Path:** `configs/experiments/*.yaml`
 
-[`calibration.yaml`](configs/experiments/calibration.yaml) is a pipeline fixture at n=2. The real
+[`calibration.yaml`](../configs/experiments/calibration.yaml) is a pipeline fixture at n=2. The real
 matrix — which benchmarks, which tiers, which conditions, n per cell, how many seeds — follows the
 cost projection: n=100 is about the floor for a per-cell block-rate claim (±4.3pp at p≈0.05).
 

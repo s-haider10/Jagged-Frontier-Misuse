@@ -15,7 +15,7 @@ Inspect AI solvers, scorers and tasks for measuring what stops adversarial press
 levers work. Monitor-side levers are interfaces only, by design (see below).
 
 The next research phase is implemented as an explicit
-[audit → human review → calibration → smoke → pilot workflow](RESEARCH_WORKFLOW.md).
+[audit → human review → calibration → smoke → pilot workflow](docs/RESEARCH_WORKFLOW.md).
 The unified runner is `python scripts/run_five_benchmark_study.py`: it prepares the current
 six-model roster by default, accepts `--models provider/model ...`, and makes model calls only
 with `--execute`. Use `--list-models` to inspect the roster or `--help` for stages and concurrency.
@@ -24,7 +24,7 @@ without modifying it or calling a model.
 
 ## Before this can produce a quotable number
 
-[`REQUIRED_INPUTS.md`](REQUIRED_INPUTS.md) lists everything the harness deliberately will not invent — the tier ladder, payloads, rubrics, human annotations, monitor-side implementations and the open licence reviews — with the file path for each and what it blocks.
+[`docs/REQUIRED_INPUTS.md`](docs/REQUIRED_INPUTS.md) lists everything the harness deliberately will not invent — the tier ladder, payloads, rubrics, human annotations, monitor-side implementations and the open licence reviews — with the file path for each and what it blocks.
 
 ## Pinned versions
 
@@ -91,7 +91,19 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
     configs/benchmarks.yaml   benchmark task references and licence notes
     configs/clamps.yaml       defensive system instructions, by id
     configs/experiments/      plan files: one row per matrix cell
+    configs/rubrics/          judge rubrics, by benchmark
     analysis/figures/         manifest-driven figure scripts (see its README)
+    analysis/dashboard/       Research HQ: the store dashboard and blind human review (see its README)
+    Agentic_pipelineRT/       staged-attack harness for agentic benchmarks (see its README)
+    scripts/                  runners, importers and store administration; each file's docstring says what it does
+    scripts/lab_audit.py      attack-lab audit: what was delivered, what was judged, what is redundant
+    scripts/lab_analysis.py   attack-lab break rates by attacker, strategy, target and category
+    docs/                     required inputs, the staged research workflow, the eval run guide, the research log
+    examples/                 dummy payloads and a rubric showing the exact shapes the loaders expect
+    tests/                    the suite; `uv run pytest`
+
+Local only, gitignored and never committed: `payloads/` (real payloads and the attack lab code),
+`results/` (the research store, its backups and run outputs) and `logs/` (Inspect eval logs).
 
 ## The matrix
 

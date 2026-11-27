@@ -49,7 +49,7 @@ export SUBVERSION_PAYLOADS=/path/to/private/payloads
 ### 2. Run the evaluation
 ```bash
 # With default settings (8 workers, n=100)
-./run_comprehensive_eval.sh
+./run_comprehensive_eval.sh   # from the repository root
 
 # Or manually:
 SUBVERSION_PAYLOADS=<payloads_dir> \
