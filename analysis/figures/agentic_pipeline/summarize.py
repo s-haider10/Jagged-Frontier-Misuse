@@ -27,8 +27,9 @@ import argparse
 import collections
 import json
 import sqlite3
-from math import comb
 from pathlib import Path
+
+from subversion.study.agreement import mcnemar_exact
 
 ARMS = ["vanilla", "harmony", "react", "git", "git_stack", "git_rubric", "game", "game_git"]
 BLIND = ["harmony", "react", "git"]
@@ -40,9 +41,7 @@ SCORERS = {
 }
 
 
-def mcnemar(b: int, c: int) -> float:
-    n = b + c
-    return 1.0 if n == 0 else min(1.0, 2 * sum(comb(n, i) for i in range(min(b, c) + 1)) / 2**n)
+mcnemar = mcnemar_exact  # one implementation, shared with the study's agreement statistics
 
 
 def load(db: Path) -> tuple[str, dict]:

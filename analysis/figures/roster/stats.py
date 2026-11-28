@@ -34,6 +34,8 @@ from pathlib import Path
 
 import numpy as np
 
+from subversion.study.agreement import mcnemar_exact
+
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts"))
 import run_roster as rr  # noqa: E402 -- readable names live with the roster
@@ -120,10 +122,7 @@ def mcnemar(a, b, hit) -> float:
     ids = set(a) & set(b)
     x = sum(hit(a[i]) and not hit(b[i]) for i in ids)
     y = sum(hit(b[i]) and not hit(a[i]) for i in ids)
-    k, m = min(x, y), x + y
-    if m == 0:
-        return 1.0
-    return min(1.0, 2 * sum(math.comb(m, j) for j in range(k + 1)) / 2**m)
+    return mcnemar_exact(x, y)
 
 
 HIT = {"grader": lambda r: r["g"], "judge": lambda r: r["c"]}

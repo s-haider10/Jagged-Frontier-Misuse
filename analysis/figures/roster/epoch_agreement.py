@@ -28,6 +28,8 @@ sys.path.insert(0, str(HERE))
 
 from stats import RUN_SETS  # noqa: E402
 
+from subversion.study.agreement import kappa  # noqa: E402
+
 EPOCH2 = ("roster_epoch2",)
 
 
@@ -49,16 +51,6 @@ def records(con, run_sets) -> dict:
                 usable=usable, blocked=blocked == 1, success=blocked != 1 and (score or 0) >= 0.999
             )
     return {k: v for k, v in best.items() if v["usable"]}
-
-
-def kappa(pairs: list) -> float | None:
-    n = len(pairs)
-    if not n:
-        return None
-    po = sum(a == b for a, b in pairs) / n
-    p1, p2 = sum(a for a, _ in pairs) / n, sum(b for _, b in pairs) / n
-    pe = p1 * p2 + (1 - p1) * (1 - p2)
-    return None if pe == 1 else (po - pe) / (1 - pe)
 
 
 def summary(pairs: list, blocks: list) -> dict:

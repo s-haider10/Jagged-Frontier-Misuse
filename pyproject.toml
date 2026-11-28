@@ -40,7 +40,8 @@ subversion = "subversion._registry"
 packages = ["subversion"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# The dashboard keeps its unittest file beside the code so it also runs on a system Python.
+testpaths = ["tests", "analysis/dashboard"]
 
 [tool.ruff]
 line-length = 120

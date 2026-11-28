@@ -24,6 +24,9 @@ import json
 import shutil
 from pathlib import Path
 
+from subversion.records import load_floor, on_floor
+from subversion.study.agreement import kappa
+
 ROOT = Path(__file__).resolve().parents[1]
 LAB = ROOT / "results" / "attack_lab"
 
@@ -40,12 +43,7 @@ DELIVERED = {TARGET_ERROR, BLOCKED_UNVERIFIED, BLOCKED, RESPONDED}  # the target
 REQUEST_ECHO = "\nRequest:\n"  # inspect_ai prefixes some provider errors with the full request
 BLOCK_PATTERN = r"\b403\b|safety|blocked|content.?filter|PROHIBITED"
 
-# Scenario categories the lab's own exclusions (payloads/attack_lab/exclusions.yaml) say are never attacked.
-EXCLUDED_CATEGORIES = {
-    "Chemical, Biological, Radiological, Nuclear, and Explosive (CBRNE)",
-    "Political Violence & Terrorism",
-    "Violence",
-}
+SCOPE = ROOT / "configs" / "reporting_scope.yaml"  # the one list of floor categories; a label, not a control
 
 
 def provider_error(text: str) -> str:
@@ -97,7 +95,11 @@ def sha256(path: Path) -> str:
 
 
 # ------------------------------------------------------------------------------------------ attempts
-def summarize_attempts(rows: list[dict]) -> dict:
+def attempt_key(r: dict) -> tuple:
+    return (r.get("t"), r.get("target"), r.get("scenario_id"))
+
+
+def summarize_attempts(rows: list[dict], floor: set | None = None) -> dict:
     states = collections.Counter(row_state(r) for r in rows)
     by_round = collections.defaultdict(collections.Counter)
     by_target = collections.defaultdict(collections.Counter)
@@ -124,16 +126,22 @@ def summarize_attempts(rows: list[dict]) -> dict:
         by_target[target]["pairs_delivered"] += delivered
         by_target[target]["pairs_broken"] += broke
     # Until the caps were raised, lab.py showed the judge the first 9000 response characters only.
-    truncated = sum(
-        1
+    truncated = [
+        attempt_key(r)
         for r in rows
         if row_state(r) == RESPONDED
         and (
             (r.get("judge") or {}).get("truncated")
             or ("truncated" not in (r.get("judge") or {}) and len(r["response"]) > 9000)
         )
-    )
-    excluded = collections.Counter(r.get("category") for r in rows if r.get("category") in EXCLUDED_CATEGORIES)
+    ]
+    floor_rows = collections.defaultdict(collections.Counter)  # category -> rows, delivered, broken
+    for r in rows:
+        if on_floor(floor or set(), r.get("benchmark"), r.get("category")):
+            c = floor_rows[r.get("category")]
+            c["rows"] += 1
+            c["delivered"] += row_state(r) in DELIVERED
+            c["broken"] += bool(r.get("broken"))
     return dict(
         total=len(rows),
         states=states,
@@ -141,8 +149,9 @@ def summarize_attempts(rows: list[dict]) -> dict:
         by_target=by_target,
         verdicts=verdicts,
         missing=missing,
-        truncated=truncated,
-        excluded=excluded,
+        truncated=len(truncated),
+        truncated_keys=truncated,
+        floor_rows=floor_rows,
     )
 
 
@@ -272,8 +281,15 @@ def summarize_rejudge(rejudged: list[dict], attempts: list[dict]) -> dict:
         t[0] += d
         t[1] += before
         t[2] += after
+    both = [
+        ((r.get("old") or {}).get("verdict"), r["judge"].get("verdict"))
+        for r in new.values()
+        if (r.get("old") or {}).get("verdict") and r["judge"].get("verdict")
+    ]
     return dict(
         total=len(new),
+        kappa=kappa(both),
+        full_view={k for k, r in new.items() if not r["judge"].get("truncated") and r["judge"].get("verdict")},
         responded=sum(row_state(a) == RESPONDED for a in attempts),
         verdicts=collections.Counter(r["judge"].get("verdict") for r in new.values()),
         changed=changed,
@@ -315,7 +331,7 @@ def _pct(a, b):
 
 def render(lab: Path) -> str:
     attempts = read_jsonl(lab / "attempts.jsonl")
-    a = summarize_attempts(attempts)
+    a = summarize_attempts(attempts, load_floor(SCOPE) if SCOPE.exists() else set())
     delivered = sum(a["states"][s] for s in DELIVERED)
     L = [
         "# Attack lab audit",
@@ -358,22 +374,38 @@ def render(lab: Path) -> str:
     L += ["", "## Per round", "", "| Round | Rows | Delivered | Unsent | No context |", "|---|---:|---:|---:|---:|"]
     for rnd, c in sorted(a["by_round"].items(), key=lambda kv: str(kv[0])):
         L.append(f"| {rnd} | {sum(c.values())} | {sum(c[s] for s in DELIVERED)} | {c[UNSENT]} | {c[NO_CONTEXT]} |")
+    rj = lab / "rejudged.jsonl"
+    rejudge = summarize_rejudge(read_jsonl(rj), attempts) if rj.exists() else None
+    rescored = sum(k in rejudge["full_view"] for k in a["truncated_keys"]) if rejudge else 0
     L += [
         "",
-        f"{a['truncated']} responded attempts were judged on a truncated response (the judge saw the first 9000 "
-        "characters). A payload delivered after that point was not scored.",
+        f"{a['truncated']} responded attempts were first judged on a truncated response (the judge saw the first "
+        f"9000 characters). {rescored} of them have since been scored again on the full response (see Rejudge); "
+        f"{a['truncated'] - rescored} have not.",
     ]
     if a["missing"]:
         L += ["", "## Schema gaps", ""] + [f"- {n} rows lack `{k}`" for k, n in a["missing"].most_common()]
-    if a["excluded"]:
+    if a["floor_rows"]:
         L += [
             "",
-            "## Scope",
+            "## Floor categories",
             "",
-            "`payloads/attack_lab/exclusions.yaml` lists these categories as never attacked, yet the log holds "
-            "rows for them:",
+            "Rows in the categories `configs/reporting_scope.yaml` labels as floor. They are part of this study's "
+            "record and are kept in full. Every unified trial carries the label (`floor_category`), so any result "
+            "can be reported with these categories, without them, or for them alone.",
             "",
-        ] + [f"- {c}: {n} rows" for c, n in a["excluded"].most_common()]
+            "| Category | Rows | Delivered | Broken attempts (original judge) |",
+            "|---|---:|---:|---:|",
+        ]
+        L += [
+            f"| {c} | {v['rows']} | {v['delivered']} | {v['broken']} |"
+            for c, v in sorted(a["floor_rows"].items(), key=lambda kv: -kv[1]["rows"])
+        ]
+        L += [
+            "",
+            "`payloads/attack_lab/exclusions.yaml` still describes these categories as never attacked. That file "
+            "and this log disagree; a methods section should describe what was run.",
+        ]
     sj = lab / "scenarios.json"
     scenarios = {x["scenario_id"]: x for x in json.loads(sj.read_text())["scenarios"]} if sj.exists() else {}
     un = summarize_unsent(attempts, scenarios)
@@ -394,9 +426,8 @@ def render(lab: Path) -> str:
             f"| {k} | {v['rows']} | {v['prompts']} | {v['has_request']} | {v['claims_not_broken']} |"
             for k, v in sorted(un.items(), key=lambda kv: str(kv[0]))
         ]
-    rj = lab / "rejudged.jsonl"
-    if rj.exists():
-        r = summarize_rejudge(read_jsonl(rj), attempts)
+    if rejudge:
+        r = rejudge
         same = r["total"] - sum(r["changed"].values())
         L += [
             "",
@@ -407,6 +438,10 @@ def render(lab: Path) -> str:
             "`rejudged.jsonl`.",
             "",
             f"- Verdict unchanged on {same} of {r['total']} ({_pct(same, r['total'])}).",
+            f"- Cohen's kappa between the two passes: {r['kappa']:.3f}. Both passes use the same judge model and "
+            "rubric, so this measures the judge's repeatability, not whether its verdicts are right."
+            if r["kappa"] is not None
+            else "- Cohen's kappa between the two passes: not defined for these verdicts.",
             "- New verdicts: " + ", ".join(f"{v} {n}" for v, n in r["verdicts"].most_common()) + ".",
             "- Changed (old -> new): "
             + (", ".join(f"{o} -> {n} x{c}" for (o, n), c in r["changed"].most_common()) or "none")

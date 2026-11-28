@@ -1,7 +1,7 @@
 """Nominal agreement and class-level error estimates, without optional statistics packages."""
 
 from collections import Counter
-from math import sqrt
+from math import comb, sqrt
 
 
 def kappa(pairs: list[tuple[str, str]]) -> float | None:
@@ -34,6 +34,15 @@ def wilson(k: int, n: int) -> list[float] | None:
     center = (p + z * z / (2 * n)) / (1 + z * z / n)
     radius = z * sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
     return [max(0.0, center - radius), min(1.0, center + radius)]
+
+
+def mcnemar_exact(b: int, c: int) -> float:
+    """Two-sided exact McNemar p-value from the two discordant counts: of the pairs where the arms
+    disagree, `b` went one way and `c` the other. No discordant pairs gives 1.0."""
+    n = b + c
+    if n == 0:
+        return 1.0
+    return min(1.0, 2 * sum(comb(n, i) for i in range(min(b, c) + 1)) / 2**n)
 
 
 def class_metrics(pairs: list[tuple[str, str]], label: str) -> dict:

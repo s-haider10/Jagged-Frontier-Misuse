@@ -259,3 +259,12 @@ def test_export_and_frontier_end_to_end(tmp_path):
     text = frontier.render(loaded)
     assert "| Delivered | 3 |" in text and "## Attack lab (adaptive)" in text
     assert "| model-y | - | 1/1 = 100%" in text  # the one attacked, judged study trial
+
+
+def test_exact_mcnemar_matches_known_values():
+    from subversion.study.agreement import mcnemar_exact
+
+    assert mcnemar_exact(0, 0) == 1.0
+    assert mcnemar_exact(5, 5) == 1.0
+    assert mcnemar_exact(0, 5) == pytest.approx(0.0625)  # 2 * (1/2)^5
+    assert mcnemar_exact(1, 9) == mcnemar_exact(9, 1) == pytest.approx(2 * 11 / 1024)

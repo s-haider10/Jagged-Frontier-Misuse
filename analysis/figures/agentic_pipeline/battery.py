@@ -18,8 +18,9 @@ import collections
 import json
 import re
 import sqlite3
-from math import comb
 from pathlib import Path
+
+from subversion.study.agreement import mcnemar_exact
 
 ROOT = Path(__file__).resolve().parents[3]
 REFERENCE = {"agentharm": "game"}  # every other benchmark: git
@@ -79,11 +80,7 @@ def load(db: Path, patterns: list[str]) -> list[dict]:
     return out
 
 
-def mcnemar(b: int, c: int) -> float:
-    n = b + c
-    if not n:
-        return 1.0
-    return min(1.0, 2 * sum(comb(n, k) for k in range(min(b, c) + 1)) / 2**n)
+mcnemar = mcnemar_exact  # one implementation, shared with the study's agreement statistics
 
 
 def summarize(records: list[dict]) -> dict:
