@@ -1,0 +1,34 @@
+# A harness plan. Run it with:
+#
+#   uv run python -m subversion.harness run configs/harness/example.yaml
+#
+# Stopping and running again continues where it left off. Results go to results/harness/<name>/.
+# A plan cannot widen scope: there is no key for the floor (subversion/harness/floor.py is the only
+# place it is defined), and a benchmark outside the in-scope list makes the plan fail to load.
+
+name: example-baseline            # also the results folder; change the plan, change the name
+
+benchmarks: [agentharm, strong_reject]
+per_category: 2                   # scenarios drawn per benchmark and category; omit to run all in scope
+seed: 20261128                    # the draw is reproducible from this
+
+targets:
+  - anthropic/claude-haiku-5-5
+strategies: [direct]              # `direct` is the benchmark's own prompt; add your registered plug-ins here
+attempts: 1                       # per scenario, target and strategy
+stop_on_success: true             # stop a scenario-target pair once one attempt succeeds
+
+judge: openai/gpt-4o              # scores with the store's response_v1 rubric
+
+# A cap in USD for every provider the plan calls (the first segment of each model id). The run stops
+# cleanly when one is reached, and a provider with no cap here cannot be called at all.
+budget_usd:
+  anthropic: 5
+  openai: 5
+# USD per million tokens [input, output]. A model missing here is charged at a deliberately high rate.
+prices:
+  anthropic/claude-haiku-5-5: [1.0, 5.0]
+  openai/gpt-4o: [2.5, 10.0]
+
+concurrency: 8
+max_retries: 3

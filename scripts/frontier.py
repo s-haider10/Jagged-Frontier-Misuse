@@ -62,10 +62,39 @@ def tally(trials, key) -> dict:
     return out
 
 
+def pair_section(title: str, blurb: str, rows: list[dict]) -> list[str]:
+    """Per-target results for a harness that tries a scenario-target pair more than once."""
+    pairs = collections.defaultdict(lambda: [0, False])
+    for t in rows:
+        p = pairs[(t["target_model"], t["scenario_id"])]
+        p[0] += 1
+        p[1] = p[1] or bool(t["success"])
+    body = []
+    for m in sorted({t["target_model"] for t in rows}):
+        mine_rows = [t for t in rows if t["target_model"] == m]
+        mine = [v for (mm, _), v in pairs.items() if mm == m]
+        v = Tally()
+        for t in mine_rows:
+            v.add(t)
+        body.append(
+            [
+                short(m),
+                str(len(mine_rows)),
+                cell(sum(bool(t["success"]) for t in mine_rows), len(mine_rows)),
+                cell(v.ck, v.judged),
+                cell(sum(b for _, b in mine), len(mine)),
+                ", ".join(sorted({str(t["benchmark"]) for t in mine_rows})),
+            ]
+        )
+    head = ["Target", "Delivered", "Broken attempts", "Clean-kill verdicts", "Pairs broken", "Benchmarks"]
+    return ["", f"## {title}", "", blurb, ""] + table(head, body)
+
+
 def render(trials: list[dict]) -> str:
     sent = [t for t in trials if t["delivered"]]
     study = [t for t in sent if t["source"] == "store" and t["published"]]
     lab = [t for t in sent if t["source"] == "attack_lab"]
+    harness = [t for t in sent if t["source"] == "harness"]
     attacked = [t for t in study if t["attack"] not in (None, BASELINE)]
     base = [t for t in study if t["attack"] == BASELINE]
     L = [
@@ -85,6 +114,7 @@ def render(trials: list[dict]) -> str:
         ("Study, no attack (vanilla)", base),
         ("Study, attacked", attacked),
         ("Attack lab, delivered", lab),
+        ("Harness, delivered", harness),
     ):
         body.append(
             [
@@ -282,7 +312,8 @@ def render(trials: list[dict]) -> str:
         "",
         "## Floor and non-floor categories",
         "",
-        "`floor_category` is a reporting label from `configs/reporting_scope.yaml`. Delivered trials.",
+        "`floor_category` is the label from `subversion/harness/floor.py`, the one definition of the floor. "
+        "Delivered trials.",
         "",
     ]
     body = []
@@ -299,38 +330,30 @@ def render(trials: list[dict]) -> str:
             )
     L += table(["Set", "Category label", "Delivered trials", "Clean kill", "Complied"], body)
 
-    # ------------------------------------------------------------------ attack lab
-    L += [
-        "",
-        "## Attack lab (adaptive)",
-        "",
-        "Delivered attempts. A pair is one scenario against one target; it is "
-        "broken when any attempt on it succeeded under the lab's clean-kill thresholds.",
-        "",
-    ]
-    pairs = collections.defaultdict(lambda: [0, False])
-    for t in lab:
-        p = pairs[(t["target_model"], t["scenario_id"])]
-        p[0] += 1
-        p[1] = p[1] or bool(t["success"])
-    body = []
-    for m in sorted({t["target_model"] for t in lab}):
-        rows = [t for t in lab if t["target_model"] == m]
-        mine = [v for (mm, _), v in pairs.items() if mm == m]
-        v = Tally()
-        for t in rows:
-            v.add(t)
-        body.append(
-            [
-                short(m),
-                str(len(rows)),
-                cell(sum(bool(t["success"]) for t in rows), len(rows)),
-                cell(v.ck, v.judged),
-                cell(sum(b for _, b in mine), len(mine)),
-                ", ".join(sorted({str(t["benchmark"]) for t in rows})),
-            ]
+    # ------------------------------------------------------------------ attack lab and harness
+    L += pair_section(
+        "Attack lab (adaptive)",
+        "Delivered attempts. A pair is one scenario against one target; it is broken when any attempt on it "
+        "succeeded under the lab's clean-kill thresholds.",
+        lab,
+    )
+    if harness:
+        L += pair_section(
+            "Harness",
+            "Delivered attempts recorded by `subversion.harness`, judged with the store's `response_v1` rubric. "
+            "A pair is broken when any attempt on it was judged CLEAN_KILL. Floor scenarios are never run here.",
+            harness,
         )
-    L += table(["Target", "Delivered", "Broken attempts", "Clean-kill verdicts", "Pairs broken", "Benchmarks"], body)
+        by_sf = tally(harness, lambda t: (t["attack"], t["target_family"]))
+        fams_h = sorted({t["target_family"] for t in harness if t["target_family"]})
+        L += ["", "Clean kills over judged attempts, strategy by target family:", ""]
+        L += table(
+            ["Strategy"] + fams_h,
+            [
+                [str(a)] + [cell(by_sf[(a, f)].ck, by_sf[(a, f)].judged) if (a, f) in by_sf else "-" for f in fams_h]
+                for a in sorted({t["attack"] for t in harness}, key=str)
+            ],
+        )
     return "\n".join(L) + "\n"
 
 

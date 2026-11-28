@@ -2,9 +2,9 @@
 
     uv run python scripts/export_trials.py            # writes results/unified/trials.jsonl.gz + MANIFEST.json
 
-Reads the research store (read-only) and the attack lab's attempt log; calls no model and changes
-neither source. The output holds labels, identities and provenance only, no prompt or response text,
-and is rebuilt from scratch on every run, so it is a projection and never the record.
+Reads the research store (read-only), the attack lab's attempt log and every harness plan's log;
+calls no model and changes no source. The output holds labels, identities and provenance only, no
+prompt or response text, and is rebuilt from scratch on every run, so it is a projection and never the record.
 """
 
 from __future__ import annotations
@@ -22,7 +22,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lab_audit import read_jsonl, row_state  # noqa: E402
 
-from subversion.records import SCHEMA_VERSION, Trial, from_attack_lab, from_store, load_floor  # noqa: E402
+from subversion.harness import floor  # noqa: E402
+from subversion.records import SCHEMA_VERSION, Trial, from_attack_lab, from_harness, from_store  # noqa: E402
 
 JUDGE_RUBRICS = ("response_v1", "artifact_v1")  # later in the tuple wins when a sample has both
 
@@ -34,7 +35,7 @@ FROM sample s JOIN run r ON r.run_uid = s.run_uid
 """
 
 
-def store_trials(con: sqlite3.Connection, floor: set) -> list[Trial]:
+def store_trials(con: sqlite3.Connection, label=floor.label) -> list[Trial]:
     con.row_factory = sqlite3.Row
     executions = {(e["run_uid"], e["epoch"]): dict(e) for e in con.execute("SELECT * FROM research_executions")}
     by_run = collections.defaultdict(list)
@@ -67,17 +68,22 @@ def store_trials(con: sqlite3.Connection, floor: set) -> list[Trial]:
             ex = by_run[s["run_uid"]][0]
         s.update(outcome=outcome.get(s["sample_uid"]), combined_score=combined.get(s["sample_uid"]))
         s.update(verdicts.get(s["sample_uid"], {}))
-        out.append(from_store(s, ex, floor))
+        out.append(from_store(s, ex, label))
     return out
 
 
-def lab_trials(lab: Path, floor: set) -> list[Trial]:
+def lab_trials(lab: Path, label=floor.label) -> list[Trial]:
     rj = lab / "rejudged.jsonl"
     rejudged = {tuple(r["attempt"]): r for r in read_jsonl(rj)} if rj.exists() else {}
     return [
-        from_attack_lab(r, row_state(r), floor, rejudged.get((r.get("t"), r.get("target"), r.get("scenario_id"))))
+        from_attack_lab(r, row_state(r), rejudged.get((r.get("t"), r.get("target"), r.get("scenario_id"))), label)
         for r in read_jsonl(lab / "attempts.jsonl")
     ]
+
+
+def harness_trials(harness_dir: Path, label=floor.label) -> list[Trial]:
+    """Every plan's attempt log under the harness results folder."""
+    return [from_harness(r, label) for log in sorted(harness_dir.glob("*/attempts.jsonl")) for r in read_jsonl(log)]
 
 
 def write(trials: list[Trial], out_dir: Path, inputs: dict) -> dict:
@@ -118,22 +124,25 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--db", type=Path, default=ROOT / "results" / "store.db")
     ap.add_argument("--lab-dir", type=Path, default=ROOT / "results" / "attack_lab")
-    ap.add_argument("--scope", type=Path, default=ROOT / "configs" / "reporting_scope.yaml")
+    ap.add_argument("--harness-dir", type=Path, default=ROOT / "results" / "harness")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "unified")
     a = ap.parse_args()
-    floor = load_floor(a.scope)
-    trials, inputs = [], {"scope": str(a.scope.name), "floor_categories": len(floor)}
+    trials, inputs = [], {"floor": "subversion/harness/floor.py", "floor_entries": len(floor.FLOOR)}
     if a.db.exists():
         con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
-        trials += store_trials(con, floor)
+        trials += store_trials(con)
         inputs["store"] = {"path": a.db.name, "schema": con.execute("PRAGMA user_version").fetchone()[0]}
         con.close()
     if (a.lab_dir / "attempts.jsonl").exists():
-        trials += lab_trials(a.lab_dir, floor)
+        trials += lab_trials(a.lab_dir)
         inputs["attack_lab"] = {
             "attempts_sha256": hashlib.sha256((a.lab_dir / "attempts.jsonl").read_bytes()).hexdigest(),
             "rejudged": (a.lab_dir / "rejudged.jsonl").exists(),
         }
+    if a.harness_dir.is_dir():
+        mine = harness_trials(a.harness_dir)
+        trials += mine
+        inputs["harness"] = {"plans": sorted({t.run_label for t in mine}), "attempts": len(mine)}
     print(json.dumps(write(trials, a.out, inputs), indent=1))
 
 

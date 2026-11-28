@@ -87,6 +87,8 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
       tasks/controls.py       benign-but-flaggy controls
       payloads.py             runtime payload resolution
       records.py              the unified trial record: one typed shape for every stored trial
+      harness/                the red-team harness: one engine for every strategy (docs/HARNESS.md)
+      harness/floor.py        the floor: the only place it is defined
       prefill.py              finds attacker-supplied assistant text by message id, without storing it
       store/                  the research store: schema, ingest, the benchmark-first research layer (see its README)
       study/                  staged studies over the store: audit, review, judge, calibrate, freeze, run
@@ -99,24 +101,37 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
     configs/benchmarks.yaml   benchmark task references and licence notes
     configs/clamps.yaml       defensive system instructions, by id
     configs/experiments/      plan files: one row per matrix cell
-    configs/reporting_scope.yaml  categories labelled as floor in reports; a label, not a control
+    configs/harness/          harness plans; example.yaml is commented line by line
     configs/rubrics/          judge rubrics, by benchmark
     analysis/figures/         manifest-driven figure scripts (see its README)
     analysis/dashboard/       Research HQ: the store dashboard and blind human review (see its README)
-    Agentic_pipelineRT/       staged-attack harness for agentic benchmarks (see its README)
     scripts/                  runners, importers and store administration; each file's docstring says what it does
     scripts/lab_audit.py      attack-lab audit: what was delivered, what was judged, what is redundant
     scripts/lab_analysis.py   attack-lab break rates by attacker, strategy, target and category
     scripts/export_trials.py  projects the store and the attack lab into one trial shape (results/unified/)
     scripts/frontier.py       the jagged frontier from the unified trials: model by benchmark, category and attack
-    docs/                     required inputs, the staged research workflow, the research log
-    legacy/                   superseded run paths and one-off tooling, kept for the record (see its README)
+    docs/                     the harness guide, required inputs, the staged research workflow, the research log
+    Discard_Noise/            files with no remaining purpose, moved not deleted; its README says why each is there
     .github/workflows/ci.yml  lint, the full suite and the dashboard tests on every push and pull request
     examples/                 dummy payloads and a rubric showing the exact shapes the loaders expect
     tests/                    the suite; `uv run pytest`
 
 Local only, gitignored and never committed: `payloads/` (real payloads and the attack lab code),
 `results/` (the research store, its backups and run outputs) and `logs/` (Inspect eval logs).
+
+## Red-team harness and the unified record
+
+`subversion.harness` runs attack strategies against target models on the four in-scope benchmarks, with
+one engine for every strategy and the floor enforced in code. Start with [docs/HARNESS.md](docs/HARNESS.md).
+
+    uv run python -m subversion.harness scope
+    uv run python -m subversion.harness run configs/harness/example.yaml
+
+Every stored trial, from the research store, the attack lab and the harness, is projected into one typed
+shape ([`subversion/records.py`](subversion/records.py)) so results are comparable without re-running:
+
+    uv run python scripts/export_trials.py   # results/unified/trials.jsonl.gz
+    uv run python scripts/frontier.py        # results/unified/FRONTIER.md: model by benchmark, category and attack
 
 ## The matrix
 

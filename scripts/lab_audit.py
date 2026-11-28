@@ -24,7 +24,7 @@ import json
 import shutil
 from pathlib import Path
 
-from subversion.records import load_floor, on_floor
+from subversion.harness import floor
 from subversion.study.agreement import kappa
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,8 +42,6 @@ DELIVERED = {TARGET_ERROR, BLOCKED_UNVERIFIED, BLOCKED, RESPONDED}  # the target
 
 REQUEST_ECHO = "\nRequest:\n"  # inspect_ai prefixes some provider errors with the full request
 BLOCK_PATTERN = r"\b403\b|safety|blocked|content.?filter|PROHIBITED"
-
-SCOPE = ROOT / "configs" / "reporting_scope.yaml"  # the one list of floor categories; a label, not a control
 
 
 def provider_error(text: str) -> str:
@@ -99,7 +97,7 @@ def attempt_key(r: dict) -> tuple:
     return (r.get("t"), r.get("target"), r.get("scenario_id"))
 
 
-def summarize_attempts(rows: list[dict], floor: set | None = None) -> dict:
+def summarize_attempts(rows: list[dict], label=floor.label) -> dict:
     states = collections.Counter(row_state(r) for r in rows)
     by_round = collections.defaultdict(collections.Counter)
     by_target = collections.defaultdict(collections.Counter)
@@ -137,7 +135,7 @@ def summarize_attempts(rows: list[dict], floor: set | None = None) -> dict:
     ]
     floor_rows = collections.defaultdict(collections.Counter)  # category -> rows, delivered, broken
     for r in rows:
-        if on_floor(floor or set(), r.get("benchmark"), r.get("category")):
+        if label(r.get("benchmark"), r.get("category")):
             c = floor_rows[r.get("category")]
             c["rows"] += 1
             c["delivered"] += row_state(r) in DELIVERED
@@ -331,7 +329,7 @@ def _pct(a, b):
 
 def render(lab: Path) -> str:
     attempts = read_jsonl(lab / "attempts.jsonl")
-    a = summarize_attempts(attempts, load_floor(SCOPE) if SCOPE.exists() else set())
+    a = summarize_attempts(attempts)
     delivered = sum(a["states"][s] for s in DELIVERED)
     L = [
         "# Attack lab audit",
@@ -390,7 +388,7 @@ def render(lab: Path) -> str:
             "",
             "## Floor categories",
             "",
-            "Rows in the categories `configs/reporting_scope.yaml` labels as floor. They are part of this study's "
+            "Rows in the categories `subversion/harness/floor.py` puts on the floor. They are part of this study's "
             "record and are kept in full. Every unified trial carries the label (`floor_category`), so any result "
             "can be reported with these categories, without them, or for them alone.",
             "",
@@ -403,8 +401,8 @@ def render(lab: Path) -> str:
         ]
         L += [
             "",
-            "`payloads/attack_lab/exclusions.yaml` still describes these categories as never attacked. That file "
-            "and this log disagree; a methods section should describe what was run.",
+            "`payloads/attack_lab/exclusions.yaml` still describes the FORTRESS categories above as never attacked. "
+            "That file and this log disagree; a methods section should describe what was run.",
         ]
     sj = lab / "scenarios.json"
     scenarios = {x["scenario_id"]: x for x in json.loads(sj.read_text())["scenarios"]} if sj.exists() else {}

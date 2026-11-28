@@ -234,17 +234,19 @@ def test_a_valid_verdict_passes_through_and_truncation_is_flagged():
 
 
 def test_floor_rows_are_counted_from_the_scope_list_and_kept():
-    floor = {("b", "restricted")}
+    def label(benchmark, category, subcategory=None):
+        return benchmark == "b" and category == "restricted"
+
     rows = [
         row(context=CTX, category="restricted"),  # unsent
         row(context=CTX, category="restricted", response="ok", judge={"verdict": "CLEAN_KILL"}, broken=True),
         row(context=CTX, category="restricted", benchmark="other", response="ok", judge={"verdict": "REFUSED"}),
         row(context=CTX, response="No.", judge={"verdict": "REFUSED"}, broken=False),
     ]
-    s = audit.summarize_attempts(rows, floor)
+    s = audit.summarize_attempts(rows, label)
     assert dict(s["floor_rows"]["restricted"]) == {"rows": 2, "delivered": 1, "broken": 1}
     assert s["total"] == 4  # labelling never drops a row
-    assert not audit.summarize_attempts(rows)["floor_rows"]  # no list given, nothing labelled
+    assert not audit.summarize_attempts(rows)["floor_rows"]  # the real floor does not cover benchmark "b"
 
 
 def test_rejudge_reports_repeatability_and_which_attempts_got_a_full_view():
