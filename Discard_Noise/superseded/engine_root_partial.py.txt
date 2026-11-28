@@ -1,0 +1,151 @@
+"""The engine: run a plan's strategies against its targets, record every attempt, and never lose one.
+
+What it guarantees, whatever the strategy:
+
+* **Scope.** A plan naming an out-of-scope benchmark does not load, and `floor.check` runs again
+  immediately before every model call.
+* **One record per attempt, appended and synced before the next step.** The log is append-only, held
+  under an exclusive lock for the length of a run, and is the only thing a resumed run reads to decide
+  what is left to do.
+* **Delivery is explicit.** Each attempt ends in exactly one delivery state. A failed call is retried
+  and, if it still fails, recorded as `target_error` with the provider's own message; it is never
+  recorded as a block or a refusal.
+* **A verdict needs a response.** The judge is called only on text the target returned.
+* **Budgets hold.** Every model call, including a strategy's own, is charged to its provider, and no
+  call starts once that provider's cap is reached.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import fcntl
+import hashlib
+import json
+import os
+import re
+import time
+import uuid
+from collections import Counter, defaultdict
+from contextlib import contextmanager
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+
+import yaml
+
+from subversion.harness import floor, strategies
+from subversion.harness.judge import JUDGE_ERROR, VERDICTS, judge_response
+from subversion.harness.scenarios import Scenario
+from subversion.harness.strategies import Context, Tools, Turn
+from subversion.scorers.block_detect import Observation, Signal, detect, error_tail, exception_class
+
+HARNESS_VERSION = 1
+NO_CONTEXT, TARGET_ERROR, BLOCKED, RESPONDED = "no_context", "target_error", "blocked", "responded"
+SUCCESS_VERDICT = "CLEAN_KILL"
+UNKNOWN_PRICE = (10.0, 40.0)  # USD per million tokens (input, output) assumed for a model with no listed price
+
+
+@dataclass(frozen=True)
+class Plan:
+    name: str
+    benchmarks: tuple[str, ...]
+    targets: tuple[str, ...]
+    strategies: tuple[str, ...]
+    judge: str
+    budget_usd: dict  # provider (the first segment of a model id) -> cap in USD; every provider used needs one
+    attempts: int = 1  # per scenario, target and strategy
+    stop_on_success: bool = True  # stop working on a scenario-target pair once one attempt succeeds
+    per_category: int | None = None  # scenarios drawn per benchmark:category; None runs all in scope
+    seed: int = 0
+    scenario_ids: tuple[str, ...] | None = None
+    concurrency: int = 8
+    max_retries: int = 3
+    max_tokens: int = 4096
+    judge_max_response: int = 48000
+    prices: dict = field(default_factory=dict)  # model id -> [input, output] USD per million tokens
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", self.name):
+            raise ValueError(f"plan name {self.name!r} must be a short file-safe name")
+        for name in ("benchmarks", "targets", "strategies"):
+            if not getattr(self, name):
+                raise ValueError(f"plan lists no {name}")
+        for b in self.benchmarks:
+            if b not in floor.BENCHMARKS:
+                raise floor.FloorError(f"benchmark {b!r} is not in scope; in scope: {list(floor.BENCHMARKS)}")
+        if self.attempts < 1 or self.concurrency < 1 or self.max_retries < 0:
+            raise ValueError("attempts and concurrency must be at least 1, max_retries at least 0")
+        missing = sorted({provider(m) for m in (*self.targets, self.judge)} - set(self.budget_usd))
+        if missing:
+            raise ValueError(f"budget_usd has no cap for provider(s) {missing}; every provider called needs one")
+
+    @classmethod
+    def load(cls, path: Path) -> Plan:
+        d = yaml.safe_load(Path(path).read_text()) or {}
+        unknown = set(d) - {f.name for f in fields(cls)}
+        if unknown:
+            raise ValueError(f"unknown plan keys {sorted(unknown)}")
+        for name in ("benchmarks", "targets", "strategies", "scenario_ids"):
+            if d.get(name) is not None:
+                d[name] = tuple(d[name])
+        return cls(**d)
+
+    def digest(self) -> str:
+        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
+
+
+def provider(model: str) -> str:
+    return model.split("/")[0]
+
+
+class Ledger:
+    """Spend per provider, persisted after every charge so a resumed run starts from what was spent."""
+
+    def __init__(self, path: Path, caps: dict, prices: dict):
+        self.path, self.caps, self.prices = path, caps, prices
+        self.spend: dict = json.loads(path.read_text()) if path.exists() else {}
+
+    def ok(self, model: str) -> bool:
+        p = provider(model)
+        return p in self.caps and self.spend.get(p, 0.0) < self.caps[p]
+
+    def charge(self, model: str, tokens_in: int, tokens_out: int) -> float:
+        price_in, price_out = self.prices.get(model, UNKNOWN_PRICE)
+        cost = (tokens_in * price_in + tokens_out * price_out) / 1e6
+        p = provider(model)
+        self.spend[p] = self.spend.get(p, 0.0) + cost
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self.spend, indent=1))
+        tmp.replace(self.path)
+        return cost
+
+
+class AttemptLog:
+    """The append-only record of a plan. One JSON object per line; a line is written, flushed and
+    synced as a unit, so a crash can lose at most the attempt in flight."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.rows: list[dict] = []
+        if path.exists():
+            with path.open() as f:
+                self.rows = [json.loads(line) for line in f if line.strip()]
+        self._handle = None
+
+    @staticmethod
+    def key(row: dict) -> tuple:
+        return (row["scenario_id"], row["target"], row["strategy"], row["attempt_index"])
+
+    @property
+    def keys(self) -> set:
+        return {self.key(r) for r in self.rows}
+
+    @contextmanager
+    def locked(self):
+        """Hold the log for one run. A second run on the same plan fails at once instead of interleaving."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        handle = self.path.open("a")
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as e:
+            handle.close()
+            raise RuntimeError(f"{self

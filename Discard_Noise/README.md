@@ -1,0 +1,16 @@
+# Discard_Noise
+
+Files that no longer have a reason to sit in the maintained tree. They were moved here, not deleted, so
+nothing is lost and any of them can be moved back with `git mv`. Nothing in `subversion/`, `scripts/`,
+`analysis/` or `tests/` imports anything here, and this folder is excluded from linting and from the
+test run.
+
+| Folder | What it is | Why it is here | Use instead |
+|---|---|---|---|
+| `comprehensive_run/` | An early all-benchmarks plan, its shell script and guide | Cannot run: the plan names unregistered levers and an unfilled tier ladder, and the script passes flags the runner does not take | `python -m subversion.study` (`docs/RESEARCH_WORKFLOW.md`) |
+| `pi_meeting/` | Two byte-identical shims and a one-off report script for a 2026-11-16 snapshot | One-off; the shims only forward to the unified runner | `scripts/run_five_benchmark_study.py` |
+| `build_db/` | `build_db.py` and its test | Marked deprecated in its own docstring: it stored summaries without evidence | `scripts/import_runs.py` and `subversion/store/` |
+| `Agentic_pipelineRT/` | A stand-alone staged-attack scaffold | Its live model clients are stubs that raise `NotImplementedError`, its `git_harmony` overlay passes arguments its agent does not accept, and nothing tests it. The study called "Agentic_pipelineRT" in the store and dashboard was run through the `agentic_pipeline` lever, not this code | `subversion.harness` (`docs/HARNESS.md`) |
+| `superseded/run_agentharm_matrix.py` | An early two-model AgentHarm launcher with hard-coded models | Superseded and unreferenced | `scripts/run_full_matrix.py`, `scripts/run_roster.py` |
+| `superseded/reporting_scope.yaml` | A YAML list of floor categories used only for report labels | The floor now has exactly one definition, in code | `subversion/harness/floor.py` |
+| `superseded/engine_root_partial.py.txt` | An unfinished draft of the harness engine that was left at the repository root | Truncated mid-function; replaced by the finished module | `subversion/harness/engine.py` |
