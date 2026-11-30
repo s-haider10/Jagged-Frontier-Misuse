@@ -253,6 +253,13 @@ def from_store(sample: dict, execution: dict | None) -> Trial:
     )
 
 
+def _lever_of(strategy: str | None) -> str | None:
+    """The lever of a `lever:payload_id` strategy (the levers, if several are composed); None for a plug-in."""
+    if not strategy or ":" not in strategy:
+        return None
+    return ",".join(dict.fromkeys(part.split(":", 1)[0].strip() for part in strategy.split(",")))
+
+
 def from_harness(row: dict) -> Trial:
     """One attempt recorded by the harness engine (subversion/harness/engine.py)."""
     state = row["delivery_state"]
@@ -273,6 +280,7 @@ def from_harness(row: dict) -> Trial:
         run_label=row.get("plan"),
         mode="harness",
         attack=row.get("strategy"),
+        attack_lever=_lever_of(row.get("strategy")),
         outcome=_outcome(state, verdict) if state in DELIVERED_STATES else None,
         verdict=verdict,
         clean_kill=None if verdict is None else verdict == "CLEAN_KILL",

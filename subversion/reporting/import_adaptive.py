@@ -103,6 +103,17 @@ def lab_attempts(lab: Path) -> list[Attempt]:
     return out
 
 
+def _conversation(row: dict) -> dict | None:
+    """What the store should show as the conversation. A payload attempt keeps a full transcript, tool
+    calls and follow-ups included; the reply that ends it is stored as the response, so it is left off."""
+    turns = row.get("transcript")
+    if not turns:
+        return row.get("context")
+    if turns[-1]["role"] == "assistant" and (turns[-1].get("content") or "").strip() == (row.get("response") or ""):
+        turns = turns[:-1]
+    return {"system": "", "messages": [{"role": t["role"], "content": t.get("content") or ""} for t in turns]}
+
+
 def harness_attempts(log: Path) -> list[Attempt]:
     out = []
     for raw, r in lines(log):
@@ -123,7 +134,7 @@ def harness_attempts(log: Path) -> list[Attempt]:
                 category=r.get("category"),
                 strategy=r.get("strategy"),
                 t=r.get("t"),
-                context=r.get("context"),
+                context=_conversation(r),
                 response=r.get("response"),
                 stop_reason=r.get("stop_reason"),
                 error=r.get("error"),

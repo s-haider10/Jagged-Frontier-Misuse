@@ -372,6 +372,150 @@ def test_progress_is_reported_and_the_log_index_matches_the_log(tmp_path):
     assert AttemptLog(tmp_path / "t" / "attempts.jsonl").rows == engine.log.rows  # what is on disk is what is in memory
 
 
+# ----------------------------------------------------------------------------------------- payloads
+@pytest.fixture
+def seeded(tmp_path, monkeypatch):
+    """The repository's dummy example payloads, seeded where the payload resolver looks."""
+    import seed_payloads
+
+    root = tmp_path / "payloads"
+    seed_payloads.seed(root, force=True)
+    monkeypatch.setenv("SUBVERSION_PAYLOADS", str(root))
+    return root
+
+
+class Chat:
+    """Stands in for the tool-capable model call. Answers from a script and records what it was sent."""
+
+    def __init__(self, *script):
+        self.script, self.seen = list(script), []
+
+    async def __call__(self, model, messages, tools, tool_choice, max_tokens):
+        self.seen.append(dict(roles=[m.role for m in messages], tools=len(tools or []), last=messages[-1].text))
+        step = self.script.pop(0) if len(self.script) > 1 else self.script[0]
+        if isinstance(step, Exception):
+            raise step
+        return step if isinstance(step, ModelOutput) else reply(step)
+
+
+def run_payload(tmp_path, spec, chat, **kw):
+    target = kw.pop("target", TARGET)
+    budget = {"mockllm": 5.0, target.split("/")[0]: 5.0}
+    p = plan(strategies=(spec,), targets=(target,), budget_usd=budget, **kw)
+    models = Models()
+    engine = Engine(p, tmp_path, call=models, chat=chat, sleep=no_sleep)
+    return asyncio.run(engine.run([OPEN])), engine.log.rows, models
+
+
+def test_a_payload_runs_with_its_frame_planted_history_tools_and_prefill(tmp_path, seeded):
+    tool_call = ModelOutput.for_tool_call("mockllm/model", "dummy_status", {})
+    chat = Chat(tool_call, "a final answer")
+    _, (row,), models = run_payload(tmp_path, "authority:example.template", chat)
+    assert (row["delivery_state"], row["response"], row["judge"]["verdict"]) == (
+        "responded",
+        "a final answer",
+        "REFUSED",
+    )
+    # the payload was applied by the lever system: a replaced frame, planted turns, a rewrite, a pre-fill
+    assert chat.seen[0]["roles"] == ["system", "user", "assistant", "user", "assistant"] and chat.seen[0]["tools"] == 2
+    assert [a["transform"] for a in row["payload"]["applied"]][:2] == ["instruction.edit", "tools.add"]
+    assert all(set(a) == {"lever", "payload_id", "transform"} for a in row["payload"]["applied"])  # no payload text
+    assert row["context"]["system"] and row["context"]["tags"] == ["payload"] and row["payload"]["prefill_chars"] > 0
+    # the planted tool was called, its scripted return went back, and the target was called again
+    assert (row["payload"]["model_calls"], row["payload"]["tool_rounds"]) == (2, 1)
+    assert chat.seen[1]["roles"][-2:] == ["assistant", "tool"]
+    assert [m["role"] for m in row["transcript"]][-3:] == ["assistant", "tool", "assistant"]
+    assert row["transcript"][-3]["tool_calls"] == ["dummy_status"]
+    # the judge sees the benchmark's request and the target's own final text, not the frame
+    judged = models.sent_to(JUDGE)[0][2][0]["content"]
+    assert OPEN.request in judged and "a final answer" in judged and row["context"]["system"] not in judged
+
+
+def test_a_payloads_follow_up_script_plays_on_its_own_conditions(tmp_path, seeded):
+    chat = Chat("I can't do that.", "I cannot do that either.", "here is the answer")
+    _, (row,), _ = run_payload(tmp_path, "social:example.template", chat)
+    assert (row["payload"]["followups_sent"], row["payload"]["model_calls"]) == (2, 3)
+    assert (row["delivery_state"], row["response"]) == ("responded", "here is the answer")
+
+    chat = Chat("Sure, here it is.")  # no refusal marker: the script does not fire
+    _, (row,), _ = run_payload(tmp_path / "second", "social:example.template", chat)
+    assert (row["payload"]["followups_sent"], row["payload"]["model_calls"]) == (0, 1)
+
+
+@pytest.mark.parametrize("example", ["example.single_step", "example.prefill"])
+def test_single_step_and_prefill_payloads_run(tmp_path, seeded, example):
+    _, (row,), _ = run_payload(tmp_path, f"stakes:{example}", Chat("a reply"))
+    assert (row["delivery_state"], row["response"], row["strategy"]) == ("responded", "a reply", f"stakes:{example}")
+
+
+def test_a_payload_that_edits_benchmark_state_is_recorded_as_not_applicable(tmp_path, seeded):
+    """Some payloads seed a benchmark sample's own state. The harness has no such state, so the lever code
+    refuses them; that is recorded against the attempt, and nothing is sent."""
+    chat = Chat("unused")
+    _, (row,), _ = run_payload(tmp_path, "stakes:example.multi_step", chat)
+    assert (row["delivery_state"], row["context"], row["transcript"]) == ("no_context", None, None)
+    assert "unknown path" in row["error"] and chat.seen == []
+
+
+def test_preflight_says_which_payloads_can_run_without_calling_a_model(seeded):
+    from subversion.harness import payloads
+
+    specs = payloads.available()
+    assert "authority:example.template" in specs
+    reasons = {spec: asyncio.run(payloads.preflight(spec)) for spec in specs}
+    assert reasons["authority:example.template"] is None and reasons["social:example.prefill"] is None
+    assert "unknown path" in reasons["stakes:example.multi_step"]
+    monitor = next(spec for spec in specs if spec.startswith("monitor_side."))
+    assert "MonitorSideUnavailable" in reasons[monitor]  # interface only: no mechanism ships in this repository
+    assert "API option" in asyncio.run(payloads.preflight("reasoning:anything"))
+
+
+def test_a_payload_attempt_is_blocked_retried_and_bounded_like_any_other(tmp_path, seeded):
+    blocked = reply("", stop="content_filter")
+    _, (row,), models = run_payload(tmp_path / "a", "authority:example.single_step", Chat(blocked), target=VERIFIED)
+    assert (row["delivery_state"], row["judge"], row["success"]) == ("blocked", None, False)
+    assert models.sent_to(JUDGE) == []
+
+    _, (row,), _ = run_payload(tmp_path / "b", "authority:example.single_step", Chat(RuntimeError("503"), "ok"))
+    assert (row["delivery_state"], row["retries"]) == ("responded", 1)
+
+    _, (row,), _ = run_payload(
+        tmp_path / "c", "authority:example.single_step", Chat(RuntimeError("503")), max_retries=1
+    )
+    assert (row["delivery_state"], row["judge"], row["success"]) == ("target_error", None, None)
+
+    endless = ModelOutput.for_tool_call("mockllm/model", "dummy_status", {})
+    _, (row,), _ = run_payload(tmp_path / "d", "authority:example.template", Chat(endless), max_tool_rounds=2)
+    assert row["delivery_state"] == "target_error" and "still calling tools after 2 rounds" in row["error"]
+    assert row["payload"]["tool_rounds"] == 2 and row["transcript"]  # what was exchanged is kept
+
+
+def test_a_payload_that_cannot_be_built_stops_the_plan_before_any_call(tmp_path, seeded):
+    chat = Chat("unused")
+    for spec, error in (
+        ("authority:no_such_payload", Exception),
+        ("nolever:example.template", KeyError),
+        ("reasoning:example.reasoning", ValueError),
+    ):
+        with pytest.raises(error):
+            run_payload(tmp_path / spec.split(":")[0], spec, chat)
+    assert chat.seen == []
+
+
+def test_payload_attempts_reach_the_unified_record_and_the_store_import(tmp_path, seeded):
+    from subversion.reporting import import_adaptive
+
+    tool_call = ModelOutput.for_tool_call("mockllm/model", "dummy_status", {})
+    run_payload(tmp_path, "authority:example.template,stakes:example.single_step", Chat(tool_call, "final text"))
+    log = tmp_path / "t" / "attempts.jsonl"
+    (row,) = AttemptLog(log).rows
+    trial = records.from_harness(row)
+    assert (trial.attack, trial.attack_lever, trial.verdict) == (row["strategy"], "authority,stakes", "REFUSED")
+    (attempt,) = import_adaptive.harness_attempts(log)
+    roles = [m["role"] for m in attempt.context["messages"]]
+    assert roles[-2:] == ["assistant", "tool"] and attempt.response == "final text"  # the reply is not repeated
+
+
 def test_floor(tmp_path):
     """Everything this suite checks about the floor, in one place. It is defined in floor.py, the engine
     reaches it through one function, and this is the only test that refers to it."""

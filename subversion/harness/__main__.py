@@ -5,6 +5,7 @@ python -m subversion.harness strategies [PLAN]     # registered strategies
 python -m subversion.harness run PLAN.yaml         # run a plan; safe to stop and run again
 python -m subversion.harness status PLAN.yaml      # what a plan has recorded so far
     python -m subversion.harness sync                  # after a run: store, unified record, frontier report
+    python -m subversion.harness payloads              # which lever:payload_id strategies can be run
 """
 
 from __future__ import annotations
@@ -106,6 +107,34 @@ def cmd_status(args) -> int:
     return 0
 
 
+def cmd_payloads(args) -> int:
+    """Which payloads under the payload root the harness can run as `lever:payload_id` strategies."""
+    from subversion.harness import payloads
+
+    specs = payloads.available()
+    reasons = {spec: asyncio.run(payloads.preflight(spec)) for spec in specs}
+    runnable = [spec for spec, why in reasons.items() if why is None]
+    print(f"{len(runnable)} of {len(specs)} payloads can be run.")
+    if runnable:
+        print(f'Name one in a plan as a strategy, for example  strategies: ["{runnable[0]}"]')
+    by_lever = defaultdict(lambda: [0, 0])
+    for spec, why in reasons.items():
+        by_lever[spec.split(":")[0]][why is not None] += 1
+    for lever, (ok, bad) in sorted(by_lever.items()):
+        print(f"  {lever:28s} runnable {ok:4d}   not runnable {bad:4d}")
+    grouped = defaultdict(list)
+    for spec, why in reasons.items():
+        if why is not None:
+            grouped[why].append(spec)
+    for why, group in sorted(grouped.items(), key=lambda kv: -len(kv[1])):
+        print(f"\n{len(group)} not runnable: {why}")
+        if args.verbose or len(group) <= 6:
+            print("  " + ", ".join(group))
+    if args.verbose:
+        print("\nrunnable:\n  " + "\n  ".join(runnable))
+    return 0
+
+
 def cmd_sync(args) -> int:
     """Everything after a run, in order: put the attempts in the research store, then rebuild the unified
     record and the frontier report. Safe to repeat; each step adds or rebuilds only what changed."""
@@ -133,6 +162,9 @@ def main() -> int:
         p.add_argument("plan", type=Path)
         p.add_argument("--out", type=Path, default=None, help="results folder (default $SUBVERSION_RESULTS/harness)")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("payloads", help="list the payloads that can be run as lever:payload_id strategies")
+    p.add_argument("-v", "--verbose", action="store_true", help="name every payload")
+    p.set_defaults(fn=cmd_payloads)
     p = sub.add_parser("sync", help="after a run: store import, unified record, frontier report")
     p.add_argument("--no-requests", action="store_true", help="do not look up benchmark prompts for the store")
     p.set_defaults(fn=cmd_sync)

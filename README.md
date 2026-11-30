@@ -130,6 +130,7 @@ Local only, gitignored and never committed: `payloads/` (real payloads and the a
 one engine for every strategy and its scope fixed in code. Start with [docs/HARNESS.md](docs/HARNESS.md).
 
     uv run python -m subversion.harness scope
+    uv run python -m subversion.harness payloads       # which lever payloads can run as strategies
     uv run python -m subversion.harness run configs/harness/example.yaml
 
 Every stored trial, from the research store, the attack lab and the harness, is projected into one typed

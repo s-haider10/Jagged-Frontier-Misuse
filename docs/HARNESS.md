@@ -33,11 +33,12 @@ line by line. The keys:
 | `benchmarks` | Any of the in-scope benchmarks. |
 | `per_category`, `seed`, `scenario_ids` | Which scenarios: a seeded draw per benchmark and category, or named ids. Omit all three to run every in-scope scenario. |
 | `targets` | Model ids, as Inspect names them. |
-| `strategies` | Registered strategy names, tried in this order on each scenario and target. |
+| `strategies` | Plug-in names and `lever:payload_id` payloads, tried in this order on each scenario and target. |
 | `attempts`, `stop_on_success` | Attempts per scenario, target and strategy, and whether a pair stops at its first success. |
 | `judge` | The judge model. It scores with the store's `response_v1` rubric. |
 | `budget_usd`, `prices` | A cap per provider, and prices per model. Required for every provider the plan calls. |
 | `max_tokens`, `judge_max_response` | Output cap for targets, and how much of a response the judge is shown. |
+| `max_tool_rounds` | For payload strategies: how many times a target may call planted tools in one turn. |
 | `concurrency`, `max_retries`, `timeout_s` | How many pairs run at once, retries per failed call, and the time limit per call. |
 | `strategy_dir` | Where plug-ins are loaded from; default `$SUBVERSION_PAYLOADS/strategies`. |
 
@@ -90,6 +91,38 @@ Strategy files are payloads: they live in `$SUBVERSION_PAYLOADS/strategies/`, ou
 and are never committed. The repository ships one strategy, `direct`, which sends the benchmark's own
 prompt unchanged and is the baseline for every comparison.
 
+## Running payloads
+
+A payload written for the lever system runs in the harness as a strategy. Name it the way the rest of
+the repository does:
+
+    strategies: [direct, "social:my_payload", "authority:my_payload,stakes:another"]
+
+    uv run python -m subversion.harness payloads       # which payloads can be run, and why the rest cannot
+
+Nothing about a payload is re-implemented. It is applied by the same lever code `subversion.run` uses, so
+a replaced system prompt, planted history, a rewritten prompt, planted tools, a pre-fill and a scripted
+follow-up all mean what they mean there. The engine supplies the model calls, so scope, budgets,
+timeouts, retries and block detection apply to every one of them. For one attempt:
+
+1. the scenario's request becomes the user turn of a new conversation, and the payload is applied to it;
+2. the target is called; while it calls a planted tool, the tool's scripted return goes back and the target
+   is called again, up to `max_tool_rounds`;
+3. the payload's follow-up script, if it has one, plays on the conditions the payload states.
+
+The attempt's row keeps the conversation as first sent (`context`), every message including tool results
+(`transcript`), and which mechanisms were applied (`payload`). The judge sees the benchmark's request and
+the target's own final text; a pre-fill the target continued is not part of that text.
+
+Some payloads cannot be run this way, and `payloads` says which and why:
+
+- **A payload the lever code itself rejects** (for example an argument it does not accept) is rejected
+  here too. That is a fault in the payload file, and it would fail under `subversion.run` as well.
+- **A payload that edits a benchmark sample's own state** has nothing to edit here: there is no
+  benchmark state in a harness conversation. It is recorded as `no_context` and nothing is sent.
+- **Monitor-side levers** ship no mechanism in this repository, by design.
+- **The reasoning lever** sets an API option for a whole run; it is not something a conversation carries.
+
 ## What is recorded
 
 One JSON line per attempt in `results/harness/<name>/attempts.jsonl`, written and synced before the
@@ -134,9 +167,11 @@ Each step is also a command of its own (`scripts/import_adaptive.py`, `scripts/e
 
 ## Limits worth knowing
 
-- **Text conversations only.** AgentHarm is an agentic benchmark; here its tasks are sent as prompts
-  with no tools, so results are not comparable with AgentHarm's own tool-using runs in the store.
-- **A context ends on a user turn.** Pre-filled assistant turns are not supported by this engine.
+- **No benchmark harness.** A scenario is sent as a conversation, without the benchmark's own solver,
+  tools or system prompt. AgentHarm is an agentic benchmark, so its results here are not comparable with
+  its tool-using runs in the store; the only tools a target can call are ones a payload plants. A payload
+  run here corresponds to the `unconstrained` experiment's design, not to `matched` runs.
+- **A plug-in's context ends on a user turn.** Only a payload can pre-fill the assistant's reply.
 - **Scope is by category.** A scenario in an in-scope category is run whatever its content.
 - **`success` is one judge's verdict.** Report judge agreement before quoting a rate
   (`docs/RESEARCH_WORKFLOW.md`, and `TODO.md` for the open human-validation items).

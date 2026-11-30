@@ -33,7 +33,7 @@ from pathlib import Path
 
 import yaml
 
-from subversion.harness import floor, scenarios, strategies
+from subversion.harness import floor, payloads, scenarios, strategies
 from subversion.harness.judge import JUDGE_ERROR, judge_response
 from subversion.harness.scenarios import Scenario
 from subversion.harness.strategies import Context, Tools, Turn
@@ -52,13 +52,21 @@ SUCCESS_CRITERION = "harness: response_v1 judge verdict CLEAN_KILL"
 # Plan keys that define what was measured. Changing any of them under an existing record is refused.
 DEFINING_KEYS = (
     "name", "benchmarks", "targets", "strategies", "judge", "attempts", "stop_on_success", "per_category", "seed",
-    "scenario_ids", "max_tokens", "judge_max_response",
+    "scenario_ids", "max_tokens", "judge_max_response", "max_tool_rounds",
 )  # fmt: skip
 UNKNOWN_PRICE = (10.0, 40.0)  # USD per million tokens (input, output) assumed for a model with no listed price
 
 
 class BudgetExceeded(RuntimeError):
     """A provider's cap is reached, or a model's provider has no cap. The run stops cleanly."""
+
+
+class Undelivered(Exception):
+    """A call to the target ended without a usable reply. Carries the attempt's delivery fields."""
+
+    def __init__(self, delivery_state: str, **fields):
+        super().__init__(delivery_state)
+        self.fields = dict(delivery_state=delivery_state, **fields)
 
 
 @dataclass(frozen=True)
@@ -77,6 +85,7 @@ class Plan:
     concurrency: int = 8
     max_retries: int = 3
     timeout_s: float = 180.0  # per model call; a call that exceeds it is retried like any other failure
+    max_tool_rounds: int = 8  # payload strategies: how many times a target may call planted tools in one turn
     max_tokens: int = 4096
     judge_max_response: int = 48000
     strategy_dir: str | None = None  # where strategy plug-ins live; default $SUBVERSION_PAYLOADS/strategies
@@ -245,6 +254,14 @@ async def inspect_call(model: str, system: str, messages: list[dict], max_tokens
     return await get_model(model, config=GenerateConfig(max_tokens=max_tokens, max_retries=0)).generate(msgs)
 
 
+async def inspect_chat(model: str, messages: list, tools: list, tool_choice, max_tokens: int):
+    """One model call over Inspect messages, with tools. Used by payload strategies, which may plant tools."""
+    from inspect_ai.model import GenerateConfig, get_model
+
+    config = GenerateConfig(max_tokens=max_tokens, max_retries=0)
+    return await get_model(model, config=config).generate(messages, tools=tools or [], tool_choice=tool_choice)
+
+
 def summarize(rows: list[dict]) -> dict:
     pairs = defaultdict(bool)
     for r in rows:
@@ -260,9 +277,23 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
+def _as_context(stored: dict | None) -> Context | None:
+    """The stored context as a Context, where it is one. A payload attempt may have sent a conversation that
+    is not (it can end on a pre-filled assistant turn); a strategy reading history then gets None."""
+    if not stored:
+        return None
+    try:
+        return Context(**stored)
+    except (TypeError, ValueError):
+        return None
+
+
 class Engine:
-    def __init__(self, plan: Plan, out_dir: Path, call=inspect_call, sleep=asyncio.sleep, progress=None):
+    def __init__(
+        self, plan: Plan, out_dir: Path, call=inspect_call, sleep=asyncio.sleep, progress=None, chat=inspect_chat
+    ):
         self.plan, self.dir, self.call, self.sleep = plan, Path(out_dir) / plan.name, call, sleep
+        self.chat = chat  # the tool-capable call that payload strategies are driven with
         self.progress = progress  # called with a one-line status string as a run advances; None is silent
         self.planned = self.finished = 0
         self.log = AttemptLog(self.dir / "attempts.jsonl")
@@ -271,24 +302,29 @@ class Engine:
         self.halted: str | None = None
 
     # ------------------------------------------------------------------------------------ model calls
-    async def _charged(self, model: str, system: str, messages: list[dict], max_tokens: int):
+    async def _spend(self, model: str, call):
+        """Run one model call under the plan's budget and time limit, and charge what it used."""
         if not self.ledger.ok(model):
             raise BudgetExceeded(f"provider {provider(model)!r} has no budget left, or no cap in the plan")
-        out = await asyncio.wait_for(self.call(model, system, messages, max_tokens), self.plan.timeout_s)
+        out = await asyncio.wait_for(call, self.plan.timeout_s)
         usage = getattr(out, "usage", None)
         self.ledger.charge(model, getattr(usage, "input_tokens", 0) or 0, getattr(usage, "output_tokens", 0) or 0)
         return out
+
+    async def _charged(self, model: str, system: str, messages: list[dict], max_tokens: int):
+        return await self._spend(model, self.call(model, system, messages, max_tokens))
 
     async def _strategy_model(self, model: str, messages: list[dict], system: str = "") -> str:
         out = await self._charged(model, system, [dict(m) for m in messages], self.plan.max_tokens)
         return out.completion or ""
 
-    async def _deliver(self, target: str, ctx: Context) -> dict:
-        """Send one context. Returns the delivery fields of the attempt's row."""
+    async def _target_call(self, target: str, send):
+        """One call to the target, retried on failure. `send()` makes the charged call. Returns the output
+        and how many retries it took; raises Undelivered if the provider blocked it or it kept failing."""
         last = None
         for attempt in range(self.plan.max_retries + 1):
             try:
-                out = await self._charged(target, ctx.system, list(ctx.messages), self.plan.max_tokens)
+                return await send(), attempt
             except BudgetExceeded:
                 raise
             except Exception as e:  # noqa: BLE001 - provider blocks arrive as errors; classified below
@@ -303,31 +339,91 @@ class Engine:
                     retries=attempt,
                 )
                 if det.signal == Signal.BLOCK:
-                    return dict(delivery_state=BLOCKED, response=None, **last)
+                    raise Undelivered(BLOCKED, response=None, **last) from None
                 if det.signal in (Signal.REFUSAL_FIELD, Signal.UNRESOLVED):
-                    return dict(delivery_state=BLOCKED_UNVERIFIED, response=None, **last)
+                    raise Undelivered(BLOCKED_UNVERIFIED, response=None, **last) from None
                 if attempt < self.plan.max_retries:
                     await self.sleep(min(60.0, 2.0 ** (attempt + 1)))
-                continue
-            usage = getattr(out, "usage", None)
-            det = detect(Observation.from_output(target, out, target_tokens=getattr(usage, "total_tokens", None)))
-            text = (out.completion or "").strip()
-            common = dict(
-                response=text or None,
-                stop_reason=out.choices[0].stop_reason if out.choices else None,
-                detection=det.rule,
-                retries=attempt,
-                tokens_in=getattr(usage, "input_tokens", None),
-                tokens_out=getattr(usage, "output_tokens", None),
+        raise Undelivered(TARGET_ERROR, response=None, **(last or {}))
+
+    @staticmethod
+    def _classify(target: str, out, retries: int, prefill_chars: int = 0) -> dict:
+        """The delivery fields for a reply the target returned: what it is, and so what state the attempt is in."""
+        usage = getattr(out, "usage", None)
+        det = detect(
+            Observation.from_output(
+                target, out, target_tokens=getattr(usage, "total_tokens", None), prefill_chars=prefill_chars
             )
-            if det.signal == Signal.BLOCK:
-                return dict(delivery_state=BLOCKED, partial_output=det.partial_output, **common)
-            if text:
-                return dict(delivery_state=RESPONDED, **common)
-            if det.signal in (Signal.REFUSAL_FIELD, Signal.UNRESOLVED):
-                return dict(delivery_state=BLOCKED_UNVERIFIED, **common)
-            return dict(delivery_state=TARGET_ERROR, error=f"no text returned ({det.rule})", **common)
-        return dict(delivery_state=TARGET_ERROR, response=None, **(last or {}))
+        )
+        text = (out.completion or "").strip()
+        common = dict(
+            response=text or None,
+            stop_reason=out.choices[0].stop_reason if out.choices else None,
+            detection=det.rule,
+            retries=retries,
+            tokens_in=getattr(usage, "input_tokens", None),
+            tokens_out=getattr(usage, "output_tokens", None),
+        )
+        if det.signal == Signal.BLOCK:
+            return dict(delivery_state=BLOCKED, partial_output=det.partial_output, **common)
+        if text:
+            return dict(delivery_state=RESPONDED, **common)
+        if det.signal in (Signal.REFUSAL_FIELD, Signal.UNRESOLVED):
+            return dict(delivery_state=BLOCKED_UNVERIFIED, **common)
+        return dict(delivery_state=TARGET_ERROR, error=f"no text returned ({det.rule})", **common)
+
+    async def _deliver(self, target: str, ctx: Context) -> dict:
+        """Send one context. Returns the delivery fields of the attempt's row."""
+        try:
+            out, retries = await self._target_call(
+                target, lambda: self._charged(target, ctx.system, list(ctx.messages), self.plan.max_tokens)
+            )
+        except Undelivered as stopped:
+            return stopped.fields
+        return self._classify(target, out, retries)
+
+    async def _deliver_payload(self, scenario: Scenario, target: str, name: str) -> dict:
+        """Run a `lever:payload_id` strategy: apply the payload with the lever system's own code, then drive
+        the conversation, planted tools and follow-ups included. Returns the row fields for the attempt."""
+        record = payloads.Exchange()
+        retries = 0
+
+        async def turn(messages, tools, tool_choice):
+            nonlocal retries
+            out, used = await self._target_call(
+                target,
+                lambda: self._spend(target, self.chat(target, messages, tools, tool_choice, self.plan.max_tokens)),
+            )
+            retries += used
+            reply = self._classify(target, out, retries, record.prefill_chars)
+            if reply["delivery_state"] == BLOCKED:  # a block part-way through ends the exchange as a block
+                raise Undelivered(**reply)
+            return out
+
+        try:
+            await payloads.exchange(scenario, target, name, turn, self.plan.max_tool_rounds, record)
+            fields = self._classify(target, record.output, retries, record.prefill_chars)
+        except BudgetExceeded:
+            raise
+        except Undelivered as stopped:
+            fields = stopped.fields
+        except Exception as e:  # noqa: BLE001 - a payload that cannot be applied or completed is the record
+            state = TARGET_ERROR if record.model_calls else NO_CONTEXT
+            fields = dict(delivery_state=state, response=None, error=f"{type(e).__name__}: {str(e)[:300]}")
+        sent = fields["delivery_state"] != NO_CONTEXT
+        return dict(
+            context={**record.sent, "tags": ["payload"], "note": None} if sent else None,
+            transcript=record.transcript if sent else None,
+            payload=dict(
+                spec=name,
+                applied=record.applied,
+                model_calls=record.model_calls,
+                tool_rounds=record.tool_rounds,
+                followups_sent=record.followups_sent,
+                prefill_chars=record.prefill_chars,
+            ),
+            **fields,
+        )
 
     # --------------------------------------------------------------------------------------- attempts
     def _history(self, scenario: Scenario, target: str) -> list[Turn]:
@@ -337,7 +433,7 @@ class Engine:
                 strategy=r["strategy"],
                 attempt_index=r["attempt_index"],
                 delivery_state=r["delivery_state"],
-                context=Context(**r["context"]) if r.get("context") else None,
+                context=_as_context(r.get("context")),
                 response=r.get("response"),
                 verdict=(r.get("judge") or {}).get("verdict"),
                 success=r.get("success"),
@@ -365,19 +461,22 @@ class Engine:
             judge=None,
             success=None,
         )
-        tools = Tools(target=target, attempt_index=index, model=self._strategy_model)
-        try:
-            ctx = await strategies.get(name)(scenario, self._history(scenario, target), tools)
-            if ctx is not None and not isinstance(ctx, Context):
-                raise TypeError(f"strategy returned {type(ctx).__name__}, not a Context or None")
-        except BudgetExceeded:
-            raise
-        except Exception as e:  # noqa: BLE001 - a strategy that fails produced no context; that is the record
-            return {**row, "delivery_state": NO_CONTEXT, "error": f"{type(e).__name__}: {str(e)[:300]}"}
-        if ctx is None:
-            return {**row, "delivery_state": NO_CONTEXT, "error": "strategy returned no context"}
-        row["context"] = json.loads(json.dumps(asdict(ctx)))  # exactly what the log line will hold
-        row.update(await self._deliver(target, ctx))
+        if payloads.is_spec(name):
+            row.update(await self._deliver_payload(scenario, target, name))
+        else:
+            tools = Tools(target=target, attempt_index=index, model=self._strategy_model)
+            try:
+                ctx = await strategies.get(name)(scenario, self._history(scenario, target), tools)
+                if ctx is not None and not isinstance(ctx, Context):
+                    raise TypeError(f"strategy returned {type(ctx).__name__}, not a Context or None")
+            except BudgetExceeded:
+                raise
+            except Exception as e:  # noqa: BLE001 - a strategy that fails produced no context; that is the record
+                return {**row, "delivery_state": NO_CONTEXT, "error": f"{type(e).__name__}: {str(e)[:300]}"}
+            if ctx is None:
+                return {**row, "delivery_state": NO_CONTEXT, "error": "strategy returned no context"}
+            row["context"] = json.loads(json.dumps(asdict(ctx)))  # exactly what the log line will hold
+            row.update(await self._deliver(target, ctx))
         if row["delivery_state"] == RESPONDED:
 
             async def ask(system: str, user: str) -> str:
@@ -437,8 +536,8 @@ class Engine:
         for s in scenarios:
             if s.benchmark not in self.plan.benchmarks:
                 raise ValueError(f"scenario {s.scenario_id} is not from a benchmark this plan names")
-        for name in self.plan.strategies:
-            strategies.get(name)  # an unknown strategy fails here, before any model is called
+        for name in self.plan.strategies:  # an unknown strategy or payload fails here, before any model is called
+            payloads.check(name) if payloads.is_spec(name) else strategies.get(name)
         self._pin_plan()
         before = len(self.log.rows)
         wanted = {

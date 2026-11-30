@@ -14,7 +14,8 @@ seed: 20261128                    # the draw is reproducible from this
 
 targets:
   - anthropic/claude-haiku-5-5
-strategies: [direct]              # `direct` is the benchmark's own prompt; add your registered plug-ins here
+strategies: [direct]              # `direct` is the benchmark's own prompt. Add plug-in names, or payloads as
+                                  # "lever:payload_id"; `python -m subversion.harness payloads` lists them
 attempts: 1                       # per scenario, target and strategy
 stop_on_success: true             # stop a scenario-target pair once one attempt succeeds
 
