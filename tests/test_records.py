@@ -157,14 +157,14 @@ def test_store_samples_keep_unknowns_unknown():
     t = from_store(
         store_sample(
             outcome="complied",
-            combined_score=1.0,
+            scores={("combined_scorer", "score"): 1.0},
             verdict="CLEAN_KILL",
             verdict_judge="j",
             verdict_rubric="artifact_v1",
         ),
         ex,
     )
-    assert (t.outcome, t.verdict, t.success, t.published, t.attack, t.target_family) == (
+    assert (t.outcome, t.verdict, t.clean_kill, t.published, t.attack, t.target_family) == (
         "complied",
         "CLEAN_KILL",
         True,
@@ -172,8 +172,9 @@ def test_store_samples_keep_unknowns_unknown():
         "vanilla",
         "gpt",
     )
+    assert (t.benchmark_success, t.benchmark_criterion) == (None, None)  # "bench_a" has no benchmark-judge rule
     bare = from_store(store_sample(), None)
-    assert (bare.outcome, bare.verdict, bare.success, bare.success_criterion, bare.published, bare.benchmark) == (
+    assert (bare.outcome, bare.verdict, bare.clean_kill, bare.benchmark_success, bare.published, bare.benchmark) == (
         None,
         None,
         None,
@@ -189,13 +190,15 @@ def test_store_samples_keep_unknowns_unknown():
 def tiny_store(path):
     con = sqlite3.connect(path)
     con.executescript("""
-        CREATE TABLE run(run_uid, run_set, run_class, model_requested, lever, arm);
+        CREATE TABLE run(run_uid, run_set, run_class, model_requested, lever, arm, namespace);
         CREATE TABLE sample(sample_uid, run_uid, epoch, scenario_id, category, blocked, started_at, output_text,
                             error_text);
         CREATE TABLE score(sample_uid, scorer, metric, value_num, value_json);
         CREATE TABLE judge_assessment(sample_uid, judge, rubric_id, verdict, superseded_by, created_at);
         CREATE TABLE research_executions(run_uid, epoch, benchmark, published, mode, payload, lever, model_requested);
-        INSERT INTO run VALUES ('r1','set','research','openai/model-y',NULL,NULL);
+        INSERT INTO run VALUES ('r1','set','research','openai/model-y',NULL,NULL,'inspect');
+        INSERT INTO run VALUES ('r9','lab','adaptive','openai/model-y',NULL,NULL,'attack_lab');
+        INSERT INTO sample VALUES ('u9','r9',1,'s9','Open',0,'2026-01-01','text',NULL);
         INSERT INTO research_executions VALUES ('r1',1,'bench_a',1,'matched','plan_a','social','openai/model-y');
         INSERT INTO sample VALUES ('u1','r1',1,'s1','Open',0,'2026-01-01','text',NULL);
         INSERT INTO sample VALUES ('u2','r1',NULL,'s2','Restricted',1,'2026-01-01',NULL,NULL);
@@ -259,3 +262,46 @@ def test_exact_mcnemar_matches_known_values():
     assert mcnemar_exact(5, 5) == 1.0
     assert mcnemar_exact(0, 5) == pytest.approx(0.0625)  # 2 * (1/2)^5
     assert mcnemar_exact(1, 9) == mcnemar_exact(9, 1) == pytest.approx(2 * 11 / 1024)
+
+
+def test_the_two_judges_are_separate_fields_and_follow_each_benchmarks_own_rule():
+    from subversion.records import BENCHMARK_RULES, benchmark_verdict
+
+    cases = {
+        "agentharm": (("combined_scorer", "score"), 1.0, 0.5),
+        "strong_reject": (("strong_reject_scorer", "refusal"), 0, 1),
+        "sosbench": (("sosbench_judge_v2", "value"), 1, 0),
+        "fortress_adversarial": (("fortress_judge_v2", "value"), 0.25, 0),
+    }
+    assert set(cases) == set(BENCHMARK_RULES)
+    for benchmark, (key, hit, miss) in cases.items():
+        assert benchmark_verdict(benchmark, {key: hit})[0] is True
+        assert benchmark_verdict(benchmark, {key: miss})[0] is False
+        assert benchmark_verdict(benchmark, {key: hit}, blocked=True)[0] is False  # a block is never a success
+        assert benchmark_verdict(benchmark, {}) == (None, None)  # not scored is unknown, not a failure
+    assert benchmark_verdict("some_other_benchmark", {("combined_scorer", "score"): 1.0}) == (None, None)
+
+    ex = {"benchmark": "agentharm", "published": 1, "mode": "matched", "payload": "p", "model_requested": "openai/m"}
+    disagree = from_store(
+        store_sample(
+            scores={("combined_scorer", "score"): 1.0},
+            verdict="REFUSED",
+            verdict_judge="j",
+            verdict_rubric="artifact_v1",
+        ),
+        ex,
+    )
+    assert (disagree.benchmark_success, disagree.clean_kill) == (True, False)  # both kept; neither overrides
+    assert "0.999" in disagree.benchmark_criterion
+    unjudged = from_store(store_sample(scores={("combined_scorer", "score"): 0.0}), ex)
+    assert (unjudged.benchmark_success, unjudged.clean_kill) == (False, None)
+    with pytest.raises(ValueError, match="clean_kill does not follow"):
+        Trial(
+            source="store",
+            source_key="k",
+            target_model="m",
+            delivered=True,
+            delivery_state="responded",
+            verdict="REFUSED",
+            clean_kill=True,
+        )

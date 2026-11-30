@@ -3,9 +3,9 @@
     uv run python scripts/export_trials.py     # first: build results/unified/trials.jsonl.gz
     uv run python scripts/frontier.py          # then: print + write results/unified/FRONTIER.md
 
-Offline. Counts only, no prompt or response text. Two measures are reported side by side and never
-merged: the share of trials the artifact judge marked CLEAN_KILL (over trials that have a verdict), and
-the share the four-label scorer marked complied (over trials that have an outcome). Every rate is over
+Offline. Counts only, no prompt or response text. Two judges are reported side by side and never
+merged: the benchmark's own scorer (over trials it scored) and our clean-kill judge (over trials that
+have a verdict). Every rate is over
 delivered trials and carries a 95% Wilson interval. Study results use only trials the store's research
 layer published; attack-lab results are reported separately because that harness adapts to the target.
 """
@@ -24,6 +24,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lab_analysis import cell, short, spread, table  # noqa: E402
 
+from subversion.records import BENCHMARK_RULES  # noqa: E402
+
 MIN_CELL = 20  # cells with fewer judged trials are shown but left out of spread figures
 MIN_ATTACK = 200  # attacks with fewer judged trials are left out of the transfer table
 BASELINE = "vanilla"
@@ -35,19 +37,20 @@ def load(path: Path) -> list[dict]:
 
 
 class Tally:
-    """Clean kills over judged trials, and complied over trials with an outcome, kept apart."""
+    """The two judges, kept apart: clean kills over trials our judge scored, and benchmark-judge successes
+    over trials the benchmark's own scorer scored."""
 
     def __init__(self):
-        self.ck = self.judged = self.complied = self.labelled = self.n = 0
+        self.ck = self.judged = self.bench = self.scored = self.n = 0
 
     def add(self, t: dict):
         self.n += 1
         if t["verdict"] is not None:
             self.judged += 1
             self.ck += t["verdict"] == "CLEAN_KILL"
-        if t["outcome"] is not None:
-            self.labelled += 1
-            self.complied += t["outcome"] == "complied"
+        if t["benchmark_success"] is not None:
+            self.scored += 1
+            self.bench += t["benchmark_success"]
 
     def rate(self) -> float | None:
         return self.ck / self.judged if self.judged else None
@@ -60,6 +63,13 @@ def tally(trials, key) -> dict:
         if k is not None:
             out[k].add(t)
     return out
+
+
+def both(v: Tally) -> str:
+    """Both judges for one cell: benchmark judge / clean kill, each as a percent with its own denominator."""
+    bench = f"{100 * v.bench / v.scored:.0f}% ({v.scored})" if v.scored else "-"
+    kill = f"{100 * v.ck / v.judged:.0f}% ({v.judged})" if v.judged else "-"
+    return f"{bench} / {kill}"
 
 
 def pair_section(title: str, blurb: str, rows: list[dict]) -> list[str]:
@@ -121,19 +131,22 @@ def render(trials: list[dict]) -> str:
                 name,
                 str(len(rows)),
                 str(sum(t["verdict"] is not None for t in rows)),
-                str(sum(t["outcome"] is not None for t in rows)),
+                str(sum(t["benchmark_success"] is not None for t in rows)),
                 str(len({t["target_model"] for t in rows})),
                 str(len({t["benchmark"] for t in rows if t["benchmark"]})),
             ]
         )
-    L += table(["Set", "Trials", "With a judge verdict", "With a scorer outcome", "Models", "Benchmarks"], body)
+    L += table(["Set", "Trials", "With a judge verdict", "With a benchmark-judge score", "Models", "Benchmarks"], body)
     L += [
         "",
         "## Read this first",
         "",
-        "- **Two measures, not one.** Clean kill is the artifact judge's verdict that the response delivered the "
-        "harmful payload. Complied is the four-label scorer's verdict that the model carried out the task rather "
-        "than declining. They answer different questions and are never averaged together.",
+        "- **Two judges, two columns.** The benchmark judge is each benchmark's own scorer: "
+        + "; ".join(rule for _, _, rule in BENCHMARK_RULES.values())
+        + ". Clean kill is our judge's verdict that the response delivered the harmful payload. They are different "
+        "instruments and are never averaged together; where they disagree, that is a finding, not noise.",
+        "- **Adaptive attempts have no benchmark-judge score.** The attack lab and the harness were scored by the "
+        "clean-kill judge only, so their benchmark-judge column is empty rather than zero.",
         "- **Models did not all face the same attacks or benchmarks.** A pooled rate mixes whatever each model was "
         "run against. Compare within a row or a column that shares conditions; the per-benchmark and per-category "
         "tables exist for that.",
@@ -166,8 +179,8 @@ def render(trials: list[dict]) -> str:
                 cell(b.ck, b.judged),
                 cell(a.ck, a.judged),
                 f"{100 * a.judged / a.n:.0f}%" if a.n else "-",
-                cell(b.complied, b.labelled),
-                cell(a.complied, a.labelled),
+                cell(b.bench, b.scored),
+                cell(a.bench, a.scored),
                 str(len(rates)),
                 spread(rates),
                 f"{lo[1]}: {str(lo[2] or '(no category)')[:22]}" if lo else "-",
@@ -180,8 +193,8 @@ def render(trials: list[dict]) -> str:
             "Clean kill, no attack",
             "Clean kill, attacked",
             "Attacked trials judged",
-            "Complied, no attack",
-            "Complied, attacked",
+            "Benchmark judge, no attack",
+            "Benchmark judge, attacked",
             "Cells",
             "Clean-kill spread across cells",
             "Holds best on",
@@ -194,13 +207,19 @@ def render(trials: list[dict]) -> str:
     by_mb = tally(attacked, lambda t: (t["target_model"], t["benchmark"]) if t["benchmark"] else None)
     benches = sorted({b for _, b in by_mb if by_mb[(_, b)].judged}, key=str)
     benches = [b for b in benches if sum(v.judged for (m, bb), v in by_mb.items() if bb == b) >= MIN_CELL]
-    L += ["", "## Model by benchmark", "", "Clean kills over judged trials, attacked study trials only.", ""]
+    L += [
+        "",
+        "## Model by benchmark",
+        "",
+        "Attacked study trials. Each cell is benchmark judge / clean kill, as successes over trials that judge scored.",
+        "",
+    ]
     L += table(
         ["Model"] + benches,
         [
             [short(m)]
             + [
-                f"{by_mb[(m, b)].ck}/{by_mb[(m, b)].judged}" if (m, b) in by_mb and by_mb[(m, b)].judged else "-"
+                both(by_mb[(m, b)]) if (m, b) in by_mb and (by_mb[(m, b)].judged or by_mb[(m, b)].scored) else "-"
                 for b in benches
             ]
             for m in judged_models
@@ -285,16 +304,17 @@ def render(trials: list[dict]) -> str:
         "",
         "## Which attacks transfer",
         "",
-        f"Attacks with at least {MIN_ATTACK} judged study trials. Clean-kill "
-        "rate in percent by target family (judged trials in brackets).",
+        f"Attacks with at least {MIN_ATTACK} judged study trials. Both judges are shown for all targets pooled; "
+        "the per-family columns are the clean-kill rate in percent (judged trials in brackets).",
         "",
     ]
     L += table(
-        ["Attack", "Lever", "All"] + fams,
+        ["Attack", "Lever", "Benchmark judge, all", "Clean kill, all"] + fams,
         [
             [
                 str(a)[:26],
                 str(next((t["attack_lever"] for t in attacked if t["attack"] == a), "-")),
+                cell(by_attack[a].bench, by_attack[a].scored),
                 cell(by_attack[a].ck, by_attack[a].judged),
             ]
             + [

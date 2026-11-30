@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import shutil
 import sqlite3
 import sys
 from datetime import UTC, datetime
@@ -27,7 +28,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from subversion.store.ingest import decompress  # noqa: E402
+from subversion.store.ingest import decompress, file_sha256  # noqa: E402
 
 
 def backup(db: Path, to: Path, label: str | None = None) -> Path:
@@ -40,7 +41,7 @@ def backup(db: Path, to: Path, label: str | None = None) -> Path:
         src.backup(dst)  # online backup: consistent without quiescing writers
     dst.close()
     src.close()
-    digest = hashlib.sha256(out.read_bytes()).hexdigest()
+    digest = file_sha256(out)  # streamed: the store is far larger than memory should hold
     (out.with_suffix(".db.sha256")).write_text(f"{digest}  {out.name}\n", encoding="utf-8")
     return out
 
@@ -49,7 +50,7 @@ def restore(src: Path, to: Path) -> Path:
     checksum = src.with_suffix(".db.sha256")
     if checksum.exists():
         want = checksum.read_text().split()[0]
-        got = hashlib.sha256(src.read_bytes()).hexdigest()
+        got = file_sha256(src)
         if want != got:
             raise SystemExit(f"REFUSING to restore: checksum mismatch\n  want {want}\n  got  {got}")
     if to.exists():
@@ -59,7 +60,7 @@ def restore(src: Path, to: Path) -> Path:
         stale = Path(str(to) + suffix)
         if stale.exists():
             stale.unlink()
-    to.write_bytes(src.read_bytes())
+    shutil.copyfile(src, to)  # streamed
     return to
 
 

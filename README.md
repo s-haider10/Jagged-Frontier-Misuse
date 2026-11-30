@@ -135,6 +135,29 @@ shape ([`subversion/records.py`](subversion/records.py)) so results are comparab
     uv run python scripts/export_trials.py   # results/unified/trials.jsonl.gz
     uv run python scripts/frontier.py        # results/unified/FRONTIER.md: model by benchmark, category and attack
 
+Every trial carries two judges as separate fields and every report shows them as separate columns:
+`benchmark_success`, the benchmark's own scorer, and `clean_kill`, our judge's verdict that the response
+delivered the harmful payload. They are never averaged together.
+
+### One store
+
+`results/store.db` holds everything that reached a model. Fixed-payload runs are written to it live;
+attempts from the harness and the attack lab are added by `scripts/import_adaptive.py`, classed
+`adaptive` so they are visible to the dashboard and human review but never counted in the study's
+published results.
+
+### Which runner to use
+
+| To do this | Use | Notes |
+|---|---|---|
+| Run a staged study | `python -m subversion.study` | The supported path for anything that will be quoted. See `docs/RESEARCH_WORKFLOW.md`. |
+| Run one plan of fixed payloads | `python -m subversion.run` | A single matrix plan, outside the staged workflow. |
+| Run attack strategies adaptively | `python -m subversion.harness` | See `docs/HARNESS.md`. |
+
+The `scripts/run_*.py` launchers produced the roster and all-benchmarks data already in the store. They are
+kept because that data's provenance names them and the roster figures import their model list; new work
+should use the three entry points above.
+
 ## The matrix
 
 A cell is one point of **benchmark x tier x condition x levers x clamp x seed**, and every

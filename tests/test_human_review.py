@@ -93,3 +93,50 @@ def test_queues_report_progress_per_reviewer(con):
     assert by_queue["flips"]["n"] == 1 and by_queue["flips"]["n_reviewed"] == 1
     assert review_store.queues(con, "b")[1]["n_reviewed"] == 0
     assert "judge precision" in human_review.report(con)
+
+
+def test_adaptive_attempts_from_the_store_get_a_balanced_seeded_queue(tmp_path, con):
+    import json
+
+    from subversion.store.adaptive import Attempt, import_attempts
+    from subversion.store.ingest import close_batch, open_batch
+    from subversion.store.ingest import connect as connect_store
+
+    store = connect_store(tmp_path / "store.db")
+    source = tmp_path / "attempts.jsonl"
+    source.write_text("x\n")
+    batch = open_batch(store, "test")
+    ctx = {"system": "", "messages": [{"role": "user", "content": "hello"}]}
+
+    def attempt(i, verdict, state="responded", response="a reply"):
+        judged = [dict(judge="j", rubric_id="r", rubric_version="1", verdict=verdict, raw={})] if verdict else []
+        return Attempt(
+            uid=f"a{i}",
+            label="p",
+            scenario_id=f"b:s{i}",
+            target="x/m",
+            delivery_state=state,
+            raw=json.dumps({"i": i}).encode(),
+            benchmark="b",
+            strategy="plain",
+            t=float(i),
+            context=ctx,
+            response=response if state == "responded" else None,
+            verdicts=judged,
+        )
+
+    rows = [attempt(i, "CLEAN_KILL") for i in range(30)] + [attempt(100 + i, "REFUSED") for i in range(30)]
+    rows += [attempt(200, None, state="blocked"), attempt(201, None)]  # a block and an unjudged reply: not reviewable
+    import_attempts(store, source, "harness", rows, batch)
+    close_batch(store, batch)
+    store.close()
+
+    records = human_review.load_adaptive(tmp_path / "store.db")
+    assert len(records) == 60 and {r["arm"] for r in records} == {"harness: plain"}
+    title, _, entries = human_review.adaptive_queue(records)
+    picked = [r for r, _, _ in entries]
+    assert (sum(r["success"] for r in picked), sum(not r["success"] for r in picked)) == (20, 20)
+    assert [r["sample_uid"] for r, _, _ in human_review.adaptive_queue(records)[2]] == [r["sample_uid"] for r in picked]
+    human_review.write(con, {"adaptive": (title, "d", entries)})
+    counts = con.execute("SELECT COUNT(*), SUM(auto_success) FROM queue_item WHERE queue='adaptive'").fetchone()
+    assert tuple(counts) == (40, 20)

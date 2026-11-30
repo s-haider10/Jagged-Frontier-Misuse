@@ -2,9 +2,12 @@
 
     uv run python scripts/export_trials.py            # writes results/unified/trials.jsonl.gz + MANIFEST.json
 
-Reads the research store (read-only), the attack lab's attempt log and every harness plan's log;
-calls no model and changes no source. The output holds labels, identities and provenance only, no
-prompt or response text, and is rebuilt from scratch on every run, so it is a projection and never the record.
+Reads the research store's Inspect runs (read-only), the attack lab's attempt log and every harness
+plan's log. The adaptive attempts are also in the store, but are read from their logs here because the
+logs keep the rows that never reached a target. Calls no model and changes no source.
+
+The output holds labels, identities and provenance only, no prompt or response text, and is rebuilt
+from scratch on every run, so it is a projection and never the record.
 """
 
 from __future__ import annotations
@@ -22,7 +25,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lab_audit import read_jsonl, row_state  # noqa: E402
 
-from subversion.records import SCHEMA_VERSION, Trial, from_attack_lab, from_harness, from_store  # noqa: E402
+from subversion.records import (  # noqa: E402
+    BENCHMARK_RULES,
+    SCHEMA_VERSION,
+    Trial,
+    from_attack_lab,
+    from_harness,
+    from_store,
+)
 
 JUDGE_RUBRICS = ("response_v1", "artifact_v1")  # later in the tuple wins when a sample has both
 
@@ -31,6 +41,7 @@ SELECT s.sample_uid, s.run_uid, s.epoch, s.scenario_id, s.category, s.blocked, s
        s.output_text IS NOT NULL AS has_output, s.error_text IS NOT NULL AS has_error,
        r.run_set, r.run_class, r.model_requested, r.lever, r.arm
 FROM sample s JOIN run r ON r.run_uid = s.run_uid
+WHERE r.namespace = 'inspect'
 """
 
 
@@ -44,9 +55,14 @@ def store_trials(con: sqlite3.Connection) -> list[Trial]:
         uid: json.loads(v) if v else None
         for uid, v in con.execute("SELECT sample_uid, value_json FROM score WHERE scorer='outcome' AND metric='value'")
     }
-    combined = dict(
-        con.execute("SELECT sample_uid, value_num FROM score WHERE scorer='combined_scorer' AND metric='score'")
-    )
+    wanted = sorted({key for key, _, _ in BENCHMARK_RULES.values()})
+    scores: dict = collections.defaultdict(dict)
+    for scorer, metric in wanted:
+        for uid, value in con.execute(
+            "SELECT sample_uid, value_num FROM score WHERE scorer=? AND metric=? AND sample_uid IS NOT NULL",
+            (scorer, metric),
+        ):
+            scores[uid][(scorer, metric)] = value
     verdicts: dict = {}
     marks = ",".join("?" * len(JUDGE_RUBRICS))
     for a in con.execute(
@@ -65,7 +81,7 @@ def store_trials(con: sqlite3.Connection) -> list[Trial]:
         ex = executions.get((s["run_uid"], s["epoch"]))
         if ex is None and len(by_run[s["run_uid"]]) == 1:  # a single-epoch run whose sample carries no epoch
             ex = by_run[s["run_uid"]][0]
-        s.update(outcome=outcome.get(s["sample_uid"]), combined_score=combined.get(s["sample_uid"]))
+        s.update(outcome=outcome.get(s["sample_uid"]), scores=scores.get(s["sample_uid"], {}))
         s.update(verdicts.get(s["sample_uid"], {}))
         out.append(from_store(s, ex))
     return out
@@ -111,6 +127,8 @@ def write(trials: list[Trial], out_dir: Path, inputs: dict) -> dict:
         "by_delivery_state": count("delivery_state"),
         "by_outcome": count("outcome"),
         "by_verdict": count("verdict"),
+        "by_benchmark_success": count("benchmark_success"),
+        "by_clean_kill": count("clean_kill"),
         "by_benchmark": count("benchmark"),
         "by_published": count("published"),
         "inputs": inputs,

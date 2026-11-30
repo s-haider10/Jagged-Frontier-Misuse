@@ -54,6 +54,32 @@ Native metrics retain their source scale and scorer version; unknown units/direc
 
 Aggregates pool sample trials within a condition (`aggregation_basis='sample_trials'`). They are descriptive summaries, not uncertainty estimates. `n_replicates_complete`, distinct requested seeds, unique scenarios, and sample trials are different counts. A requested seed does not prove that a provider applied it. Request-level seeds are preserved but are never promoted to run-level seeds. Unknown is NULL, including when another source explicitly records seed 0.
 
+## Adaptive attempts
+
+Attempts from `subversion.harness` and the attack lab are imported by `scripts/import_adaptive.py`
+(`subversion/store/adaptive.py`). They use the same tables as everything else:
+
+| Table | What an adaptive attempt puts there |
+|---|---|
+| `run` | One per plan or round, benchmark and target, with `namespace` `harness` or `attack_lab` and `run_class = 'adaptive'` |
+| `sample` | One per attempt that reached the target; `uuid` is the attempt's own id, `input_text` the benchmark's prompt |
+| `message` | The context that was sent, then the target's reply |
+| `judge_assessment` | Each judging attempt under its own rubric id; a later one supersedes, never overwrites |
+| `score` | The harness's own stop rule, as scorer `harness` or `attack_lab`, metric `success` |
+| `raw_record` | The source line of each attempt, and the whole log verbatim |
+
+`research_executions` lists them as `excluded` with reason `source_classification:adaptive`, so
+`research_samples` and `research_results` never include them. Query them directly:
+
+```sql
+SELECT r.namespace, r.model_requested, s.sample_id, a.verdict
+FROM sample s JOIN run r USING (run_uid)
+LEFT JOIN judge_assessment a ON a.sample_uid = s.sample_uid AND a.superseded_by IS NULL
+WHERE r.run_class = 'adaptive';
+```
+
+Importing again adds only attempts the store does not already hold.
+
 ## Eligibility and ambiguous reruns
 
 Only completed, research-classified executions with full original sample evidence and the expected roster are published. Validation fixtures, manifests without sample evidence, incomplete executions, identity conflicts, and ambiguous repeats remain stored. Each replicate has at most one selected execution. Blocks and individual sample errors within a completed execution stay in the denominator.
