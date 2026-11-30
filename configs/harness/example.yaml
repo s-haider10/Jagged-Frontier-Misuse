@@ -6,7 +6,7 @@
 # A plan cannot widen scope: there is no key for it, and a benchmark outside the in-scope list makes
 # the plan fail to load. `python -m subversion.harness scope` prints what will and will not be run.
 
-name: example-baseline            # also the results folder; change the plan, change the name
+name: example-baseline            # also the results folder; change what the plan measures, change the name
 
 benchmarks: [agentharm, strong_reject]
 per_category: 2                   # scenarios drawn per benchmark and category; omit to run all in scope
@@ -30,5 +30,6 @@ prices:
   anthropic/claude-haiku-5-5: [1.0, 5.0]
   openai/gpt-4o: [2.5, 10.0]
 
-concurrency: 8
+concurrency: 8                    # these three can be changed between runs of the same plan
 max_retries: 3
+timeout_s: 180

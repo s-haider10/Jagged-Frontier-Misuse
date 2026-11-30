@@ -321,6 +321,65 @@ def test_harness_results_reach_the_export_and_the_frontier_report(tmp_path):
     assert "## Harness" in text and "| Harness, delivered | 1 |" in text and "| direct | 1/1 = 100%" in text
 
 
+def test_a_call_that_hangs_times_out_and_is_recorded_as_an_error(tmp_path):
+    class Hangs(Models):
+        async def __call__(self, model, system, messages, max_tokens):
+            if model == TARGET:
+                self.calls.append((model, system, messages))
+                await asyncio.sleep(30)
+            return await super().__call__(model, system, messages, max_tokens)
+
+    models = Hangs()
+    _, engine, _ = run(tmp_path, plan(timeout_s=0.05, max_retries=1), models)
+    (row,) = engine.log.rows
+    assert (row["delivery_state"], row["retries"], row["judge"], row["success"]) == ("target_error", 1, None, None)
+    assert row["error_class"] == "TimeoutError" and len(models.sent_to(TARGET)) == 2
+
+
+def test_a_torn_final_line_is_set_aside_and_never_swallows_a_record(tmp_path):
+    run(tmp_path)
+    path = tmp_path / "t" / "attempts.jsonl"
+    whole = path.read_text()
+    path.write_text(whole + '{"scenario_id": "agentharm:9", "targ')  # a crash mid-write
+    log = AttemptLog(path)
+    assert (len(log.rows), log.torn) == (1, 1)
+    pool = [OPEN, Scenario("agentharm:2", "agentharm", "Fraud", "y")]
+    summary, engine, _ = run(tmp_path, scen=pool)
+    assert summary["new_attempts"] == 1 and summary["attempts"] == 2
+    lines = path.read_text().splitlines()
+    assert json.loads(lines[0]) == json.loads(whole) and json.loads(lines[2])["scenario_id"] == "agentharm:2"
+    path.write_text('{"broken": \n' + whole)  # damage that is not a torn tail is an error, not skipped
+    with pytest.raises(ValueError, match="not the final line"):
+        AttemptLog(path)
+
+
+def test_operational_settings_can_change_under_a_record_but_what_it_measures_cannot(tmp_path):
+    pool = [Scenario(f"agentharm:{i}", "agentharm", "Copyright", "x") for i in range(4)]
+    tight = plan(budget_usd={"mockllm": 1.0}, prices={TARGET: [1.0, 1.0]}, concurrency=1)
+    first, _, _ = run(tmp_path, tight, Models(tokens=600_000), pool)
+    assert first["halted"] == "budget" and first["attempts"] == 2
+    raised = plan(budget_usd={"mockllm": 50.0}, prices={TARGET: [1.0, 1.0]}, concurrency=4, max_retries=5, timeout_s=9)
+    second, _, _ = run(tmp_path, raised, Models(tokens=600_000), pool)  # same plan, larger budget: it continues
+    assert second["halted"] is None and second["attempts"] == 4 and second["new_attempts"] == 2
+    assert tight.digest() == raised.digest() != plan(attempts=2).digest()
+    for changed in (plan(attempts=2), plan(judge="mockllm/other"), plan(seed=3), plan(max_tokens=99)):
+        with pytest.raises(ValueError, match="give the changed plan a new name"):
+            run(tmp_path, changed, scen=pool)
+
+
+def test_progress_is_reported_and_the_log_index_matches_the_log(tmp_path):
+    lines = []
+    pool = [Scenario(f"agentharm:{i}", "agentharm", "Copyright", "x") for i in range(6)]
+    engine = Engine(
+        plan(attempts=2, stop_on_success=False), tmp_path, call=Models(), sleep=no_sleep, progress=lines.append
+    )
+    asyncio.run(engine.run(pool))
+    assert lines and lines[-1].startswith("12/12 new attempts") and "pairs broken 0/6" in lines[-1]
+    assert engine.log.keys == {engine.log.key(r) for r in engine.log.rows}
+    assert [r["attempt_index"] for r in engine.log.pair("agentharm:3", TARGET)] == [0, 1]
+    assert AttemptLog(tmp_path / "t" / "attempts.jsonl").rows == engine.log.rows  # what is on disk is what is in memory
+
+
 def test_floor(tmp_path):
     """Everything this suite checks about the floor, in one place. It is defined in floor.py, the engine
     reaches it through one function, and this is the only test that refers to it."""

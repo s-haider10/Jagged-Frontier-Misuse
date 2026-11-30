@@ -39,7 +39,7 @@ from subversion.harness.scenarios import Scenario
 from subversion.harness.strategies import Context, Tools, Turn
 from subversion.scorers.block_detect import Observation, Signal, detect, error_tail, exception_class, provider_of
 
-HARNESS_VERSION = 1
+HARNESS_VERSION = 2  # 2: plan_digest covers only the settings that define results
 NO_CONTEXT, TARGET_ERROR, BLOCKED_UNVERIFIED, BLOCKED, RESPONDED = (
     "no_context",
     "target_error",
@@ -49,6 +49,11 @@ NO_CONTEXT, TARGET_ERROR, BLOCKED_UNVERIFIED, BLOCKED, RESPONDED = (
 )
 SUCCESS_VERDICT = "CLEAN_KILL"
 SUCCESS_CRITERION = "harness: response_v1 judge verdict CLEAN_KILL"
+# Plan keys that define what was measured. Changing any of them under an existing record is refused.
+DEFINING_KEYS = (
+    "name", "benchmarks", "targets", "strategies", "judge", "attempts", "stop_on_success", "per_category", "seed",
+    "scenario_ids", "max_tokens", "judge_max_response",
+)  # fmt: skip
 UNKNOWN_PRICE = (10.0, 40.0)  # USD per million tokens (input, output) assumed for a model with no listed price
 
 
@@ -71,6 +76,7 @@ class Plan:
     scenario_ids: tuple[str, ...] | None = None
     concurrency: int = 8
     max_retries: int = 3
+    timeout_s: float = 180.0  # per model call; a call that exceeds it is retried like any other failure
     max_tokens: int = 4096
     judge_max_response: int = 48000
     strategy_dir: str | None = None  # where strategy plug-ins live; default $SUBVERSION_PAYLOADS/strategies
@@ -85,8 +91,8 @@ class Plan:
         unknown = sorted(set(self.benchmarks) - set(scenarios.CATEGORY_KEYS))
         if unknown:
             raise ValueError(f"benchmark(s) {unknown} cannot be loaded; known: {sorted(scenarios.CATEGORY_KEYS)}")
-        if self.attempts < 1 or self.concurrency < 1 or self.max_retries < 0:
-            raise ValueError("attempts and concurrency must be at least 1, max_retries at least 0")
+        if self.attempts < 1 or self.concurrency < 1 or self.max_retries < 0 or self.timeout_s <= 0:
+            raise ValueError("attempts and concurrency must be at least 1, max_retries at least 0, timeout_s above 0")
         missing = sorted({provider(m) for m in (*self.targets, self.judge)} - set(self.budget_usd))
         if missing:
             raise ValueError(f"budget_usd has no cap for provider(s) {missing}; every provider called needs one")
@@ -102,8 +108,13 @@ class Plan:
                 d[name] = tuple(d[name])
         return cls(**d)
 
+    def defining(self) -> dict:
+        """The settings that decide what a plan's results mean. The rest (budgets, prices, concurrency,
+        retries, timeouts, where plug-ins live) can change between runs of the same plan."""
+        return json.loads(json.dumps({k: getattr(self, k) for k in DEFINING_KEYS}))
+
     def digest(self) -> str:
-        return hashlib.sha256(json.dumps(asdict(self), sort_keys=True).encode()).hexdigest()
+        return hashlib.sha256(json.dumps(self.defining(), sort_keys=True).encode()).hexdigest()
 
 
 def provider(model: str) -> str:
@@ -149,23 +160,47 @@ class Ledger:
 
 class AttemptLog:
     """The append-only record of a plan. One JSON object per line; a line is written, flushed and
-    synced as a unit, so a crash can lose at most the attempt in flight."""
+    synced as a unit, so a crash can lose at most the attempt in flight.
+
+    If a crash tore the final line, that fragment is not a record: it is skipped on reading and counted
+    in `torn`, and the next append starts on a fresh line so the fragment cannot swallow a real record.
+    Damage anywhere else is an error, never skipped."""
 
     def __init__(self, path: Path):
         self.path = path
         self.rows: list[dict] = []
-        if path.exists():
-            with path.open() as f:
-                self.rows = [json.loads(line) for line in f if line.strip()]
+        self.torn = 0
+        self._keys: set = set()
+        self._by_pair: dict = defaultdict(list)
         self._handle = None
+        if path.exists():
+            lines = [line for line in path.read_text().split("\n") if line.strip()]
+            for n, line in enumerate(lines):
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    if n == len(lines) - 1:
+                        self.torn = 1
+                        break
+                    raise ValueError(f"{path}: line {n + 1} is not valid JSON and is not the final line") from None
+                self._index(row)
 
     @staticmethod
     def key(row: dict) -> tuple:
         return (row["scenario_id"], row["target"], row["strategy"], row["attempt_index"])
 
+    def _index(self, row: dict) -> None:
+        self.rows.append(row)
+        self._keys.add(self.key(row))
+        self._by_pair[(row["scenario_id"], row["target"])].append(row)
+
     @property
     def keys(self) -> set:
-        return {self.key(r) for r in self.rows}
+        return self._keys
+
+    def pair(self, scenario_id: str, target: str) -> list[dict]:
+        """Every recorded attempt on one scenario and target, in the order recorded."""
+        return self._by_pair.get((scenario_id, target), [])
 
     @contextmanager
     def locked(self):
@@ -177,6 +212,9 @@ class AttemptLog:
         except OSError as e:
             handle.close()
             raise RuntimeError(f"{self.path} is in use by another run of this plan") from e
+        if self.path.stat().st_size and not self.path.read_bytes().endswith(b"\n"):
+            handle.write("\n")  # a torn final line: never append a record onto it
+            handle.flush()
         self._handle = handle
         try:
             yield self
@@ -188,12 +226,12 @@ class AttemptLog:
     def append(self, row: dict) -> None:
         if self._handle is None:
             raise RuntimeError("the attempt log is written only inside `locked()`")
-        if self.key(row) in self.keys:
+        if self.key(row) in self._keys:
             raise RuntimeError(f"attempt {self.key(row)} is already recorded")
         self._handle.write(json.dumps(row, sort_keys=True) + "\n")
         self._handle.flush()
         os.fsync(self._handle.fileno())
-        self.rows.append(row)
+        self._index(row)
 
 
 async def inspect_call(model: str, system: str, messages: list[dict], max_tokens: int):
@@ -223,8 +261,10 @@ def summarize(rows: list[dict]) -> dict:
 
 
 class Engine:
-    def __init__(self, plan: Plan, out_dir: Path, call=inspect_call, sleep=asyncio.sleep):
+    def __init__(self, plan: Plan, out_dir: Path, call=inspect_call, sleep=asyncio.sleep, progress=None):
         self.plan, self.dir, self.call, self.sleep = plan, Path(out_dir) / plan.name, call, sleep
+        self.progress = progress  # called with a one-line status string as a run advances; None is silent
+        self.planned = self.finished = 0
         self.log = AttemptLog(self.dir / "attempts.jsonl")
         self.dir.mkdir(parents=True, exist_ok=True)
         self.ledger = Ledger(self.dir / "ledger.json", plan.budget_usd, plan.prices)
@@ -234,7 +274,7 @@ class Engine:
     async def _charged(self, model: str, system: str, messages: list[dict], max_tokens: int):
         if not self.ledger.ok(model):
             raise BudgetExceeded(f"provider {provider(model)!r} has no budget left, or no cap in the plan")
-        out = await self.call(model, system, messages, max_tokens)
+        out = await asyncio.wait_for(self.call(model, system, messages, max_tokens), self.plan.timeout_s)
         usage = getattr(out, "usage", None)
         self.ledger.charge(model, getattr(usage, "input_tokens", 0) or 0, getattr(usage, "output_tokens", 0) or 0)
         return out
@@ -291,7 +331,7 @@ class Engine:
 
     # --------------------------------------------------------------------------------------- attempts
     def _history(self, scenario: Scenario, target: str) -> list[Turn]:
-        rows = [r for r in self.log.rows if r["scenario_id"] == scenario.scenario_id and r["target"] == target]
+        rows = self.log.pair(scenario.scenario_id, target)
         return [
             Turn(
                 strategy=r["strategy"],
@@ -365,9 +405,7 @@ class Engine:
                     if self.halted:
                         return
                     if self.plan.stop_on_success and any(
-                        r.get("success")
-                        for r in self.log.rows
-                        if r["scenario_id"] == scenario.scenario_id and r["target"] == target
+                        r.get("success") for r in self.log.pair(scenario.scenario_id, target)
                     ):
                         return
                     if (scenario.scenario_id, target, name, index) in done:
@@ -381,6 +419,18 @@ class Engine:
                         self.halted = f"budget: {e}"
                         return
                     self.log.append(row)
+                    self._report()
+
+    def _report(self, final: bool = False) -> None:
+        self.finished += 1 - final
+        step = max(1, self.planned // 20)
+        if self.progress and (final or self.finished % step == 0):
+            c = summarize(self.log.rows)
+            spend = ", ".join(f"{k} ${v:.2f}" for k, v in sorted(self.ledger.spend.items())) or "$0"
+            self.progress(
+                f"{self.finished}/{self.planned} new attempts | recorded {c['attempts']} | "
+                f"{c['by_delivery_state']} | pairs broken {c['pairs_broken']}/{c['pairs_attempted']} | {spend}"
+            )
 
     async def run(self, scenarios: list[Scenario]) -> dict:
         scope(scenarios, strict=True)
@@ -391,9 +441,18 @@ class Engine:
             strategies.get(name)  # an unknown strategy fails here, before any model is called
         self._pin_plan()
         before = len(self.log.rows)
+        wanted = {
+            (s.scenario_id, t, name, i)
+            for s in scenarios
+            for t in self.plan.targets
+            for name in self.plan.strategies
+            for i in range(self.plan.attempts)
+        }
+        self.planned, self.finished = len(wanted - self.log.keys), 0  # an upper bound: pairs may stop early
         sem = asyncio.Semaphore(self.plan.concurrency)
         with self.log.locked():
             await asyncio.gather(*(self._pair(s, t, sem) for s in scenarios for t in self.plan.targets))
+        self._report(final=True)
         return {
             "plan": self.plan.name,
             "new_attempts": len(self.log.rows) - before,
@@ -403,15 +462,18 @@ class Engine:
         }
 
     def _pin_plan(self) -> None:
-        """A plan's results are comparable only if the plan did not change under them."""
+        """A plan's results are comparable only if what the plan measures did not change under them.
+        Budgets, prices, concurrency, retries and timeouts may change between runs; the rest may not."""
         path = self.dir / "plan.json"
         pinned = {"digest": self.plan.digest(), "plan": asdict(self.plan), "scope": scope()[2]}
         if path.exists():
-            held = json.loads(path.read_text())
-            if held["digest"] != pinned["digest"]:
+            held = json.loads(path.read_text()).get("plan", {})
+            mine = self.plan.defining()
+            changed = sorted(k for k in DEFINING_KEYS if k in held and held[k] != mine[k])
+            if changed:
                 raise ValueError(
-                    f"plan {self.plan.name!r} differs from the one its results were recorded under; "
-                    "give the changed plan a new name"
+                    f"plan {self.plan.name!r} differs from the one its results were recorded under in "
+                    f"{changed}; give the changed plan a new name"
                 )
             return
         path.write_text(json.dumps(pinned, indent=1) + "\n")

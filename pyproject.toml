@@ -11,7 +11,7 @@ requires-python = ">=3.12"
 dependencies = [
     "anthropic>=1.0,<2.0",
     "inspect-ai==0.3.282",
-    "inspect-evals[agentdojo]==0.25.0",
+    "inspect-evals[agentdojo,b3]==0.25.0",  # b3: its scorer imports rouge_score
     "openai>=1.100",
     "python-dotenv>=1.0",
     "pyyaml>=6.0",
@@ -27,6 +27,10 @@ dev = [
     "pre-commit>=4.2",
     "detect-secrets==1.5.0",
 ]
+
+[project.scripts]
+# `uv run subversion-harness run PLAN.yaml`; the same as `python -m subversion.harness`.
+subversion-harness = "subversion.harness.__main__:main"
 
 [project.entry-points.inspect_ai]
 # Registering the store hook here is what makes EVERY Inspect entry point

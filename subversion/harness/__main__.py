@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import sys
+from collections import defaultdict
 from pathlib import Path
 
 from subversion.harness import scenarios, strategies
@@ -61,9 +63,20 @@ def cmd_run(args) -> int:
         missing = set(plan.scenario_ids) - {s.scenario_id for s in chosen}
         if missing:
             raise SystemExit(f"scenario ids not in scope or not found: {sorted(missing)[:5]}")
-    summary = asyncio.run(Engine(plan, out_dir(args)).run(chosen))
+    record = out_dir(args) / plan.name / "attempts.jsonl"
+
+    def progress(line: str) -> None:
+        print(f"  {line}", file=sys.stderr, flush=True)
+
+    try:
+        summary = asyncio.run(Engine(plan, out_dir(args), progress=progress).run(chosen))
+    except KeyboardInterrupt:
+        # Every finished attempt is already on disk; only attempts in flight are lost.
+        print(f"\nstopped. {len(AttemptLog(record).rows)} attempts recorded in {record}", file=sys.stderr)
+        print("run the same command again to continue from here", file=sys.stderr)
+        return 130
     print(json.dumps(summary, indent=1))
-    print(f"record: {out_dir(args) / plan.name / 'attempts.jsonl'}")
+    print(f"record: {record}")
     return 0
 
 
@@ -72,11 +85,23 @@ def cmd_status(args) -> int:
     folder = out_dir(args) / plan.name
     ledger = folder / "ledger.json"
     spend = json.loads(ledger.read_text()) if ledger.exists() else {}
-    print(
-        json.dumps(
-            {"plan": plan.name, "spend_usd": spend, **summarize(AttemptLog(folder / "attempts.jsonl").rows)}, indent=1
+    log = AttemptLog(folder / "attempts.jsonl")
+    print(json.dumps({"plan": plan.name, "spend_usd": spend, "torn_lines": log.torn, **summarize(log.rows)}, indent=1))
+    by_target = defaultdict(list)
+    for row in log.rows:
+        by_target[row["target"]].append(row)
+    if by_target:
+        print(
+            f"\n{'target':42s} {'attempts':>8s} {'responded':>9s} {'blocked':>7s} {'errors':>6s} {'pairs broken':>12s}"
         )
-    )
+    for target, rows in sorted(by_target.items()):
+        c = summarize(rows)
+        states = c["by_delivery_state"]
+        print(
+            f"{target:42s} {len(rows):8d} {states.get('responded', 0):9d} "
+            f"{states.get('blocked', 0) + states.get('blocked_unverified', 0):7d} "
+            f"{states.get('target_error', 0):6d} {c['pairs_broken']:5d}/{c['pairs_attempted']:<6d}"
+        )
     return 0
 
 

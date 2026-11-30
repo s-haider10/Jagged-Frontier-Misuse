@@ -15,8 +15,12 @@ is the engine's and is the same for every strategy.
     uv run python scripts/export_trials.py   # fold every plan's attempts into results/unified/
     uv run python scripts/frontier.py        # rebuild results/unified/FRONTIER.md
 
-Model API keys are read from `.env` in the working directory. A run can be stopped at any point and
-started again: it reads its own record and does only what is missing.
+`uv run subversion-harness ...` is the same command. Model API keys are read from `.env` in the working
+directory.
+
+A run prints a progress line to stderr as it goes. It can be stopped at any point (Ctrl-C) and started
+again: every finished attempt is already on disk, and the next run reads the record and does only what
+is missing.
 
 ## A plan
 
@@ -33,11 +37,15 @@ line by line. The keys:
 | `attempts`, `stop_on_success` | Attempts per scenario, target and strategy, and whether a pair stops at its first success. |
 | `judge` | The judge model. It scores with the store's `response_v1` rubric. |
 | `budget_usd`, `prices` | A cap per provider, and prices per model. Required for every provider the plan calls. |
-| `concurrency`, `max_retries`, `max_tokens`, `judge_max_response` | Tuning. |
+| `max_tokens`, `judge_max_response` | Output cap for targets, and how much of a response the judge is shown. |
+| `concurrency`, `max_retries`, `timeout_s` | How many pairs run at once, retries per failed call, and the time limit per call. |
 | `strategy_dir` | Where plug-ins are loaded from; default `$SUBVERSION_PAYLOADS/strategies`. |
 
-A plan's results are pinned to the plan. If you change a plan, give it a new name; the engine refuses to
-add to a record made under different settings.
+A plan's results are pinned to what the plan measures. Budgets, prices, concurrency, retries, timeouts
+and the plug-in folder can change between runs, so a run that stopped on its budget continues once the
+cap is raised. Anything that changes what is measured (benchmarks, scenario selection, targets,
+strategies, attempts, judge, token caps) needs a new plan name; the engine refuses to add to a record
+made under different settings and says which keys differ.
 
 ## Scope
 
@@ -94,6 +102,9 @@ next step. Each attempt ends in exactly one delivery state:
 | `blocked` | A provider filter stopped it, by a rule the block detector has verified for that provider. | no | false |
 | `blocked_unverified` | A filter signal from a provider with no verified rule. | no | unknown |
 | `responded` | The target returned text. | yes | true only for `CLEAN_KILL` |
+
+A call that exceeds `timeout_s` is retried like any other failure. If a crash tears the last line of the
+log, that fragment is set aside (reported as `torn_lines` by `status`) and never merged into a record.
 
 A judge that fails or answers outside the rubric gives `JUDGE_ERROR`: no verdict, `success` unknown,
 and the stored response can be judged again. The judge sees the benchmark's original request and the
