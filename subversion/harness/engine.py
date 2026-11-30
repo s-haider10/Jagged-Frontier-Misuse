@@ -2,8 +2,8 @@
 
 What it guarantees, whatever the strategy:
 
-* **Scope.** A plan naming an out-of-scope benchmark does not load, and `floor.check` runs again
-  immediately before every model call.
+* **Scope.** `scope` is applied when scenarios are loaded, when a run starts and again immediately
+  before every model call.
 * **One record per attempt, appended and synced before the next step.** The log is append-only, held
   under an exclusive lock for the length of a run, and is the only thing a resumed run reads to decide
   what is left to do.
@@ -26,6 +26,7 @@ import re
 import time
 import uuid
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
@@ -81,8 +82,9 @@ class Plan:
         for name in ("benchmarks", "targets", "strategies"):
             if not getattr(self, name):
                 raise ValueError(f"plan lists no {name}")
-        for b in self.benchmarks:
-            floor.check_benchmark(b)
+        unknown = sorted(set(self.benchmarks) - set(scenarios.CATEGORY_KEYS))
+        if unknown:
+            raise ValueError(f"benchmark(s) {unknown} cannot be loaded; known: {sorted(scenarios.CATEGORY_KEYS)}")
         if self.attempts < 1 or self.concurrency < 1 or self.max_retries < 0:
             raise ValueError("attempts and concurrency must be at least 1, max_retries at least 0")
         missing = sorted({provider(m) for m in (*self.targets, self.judge)} - set(self.budget_usd))
@@ -108,18 +110,19 @@ def provider(model: str) -> str:
     return model.split("/")[0]
 
 
+def scope(items: Iterable[Scenario] = (), strict: bool = False) -> tuple[list[Scenario], Counter, str]:
+    """The engine's single point of contact with the floor. Returns the scenarios that may be run, a count
+    of the rest by reason, and the rule in force as text. With `strict`, a scenario that may not be run
+    raises instead of being counted."""
+    kept, excluded = floor.admit(items, strict)
+    return kept, excluded, floor.describe()
+
+
 def load_scenarios(benchmark: str) -> tuple[list[Scenario], Counter]:
     """A benchmark's in-scope scenarios and a count of what was excluded, by reason. This is the only way
-    scenarios are loaded: an out-of-scope benchmark is refused before anything is imported or downloaded."""
-    floor.check_benchmark(benchmark)
-    return scenarios.load(benchmark, floor.reason)
-
-
-def scope_text() -> str:
-    """What the harness will and will not run, for the `scope` command."""
-    lines = ["In scope: " + ", ".join(floor.BENCHMARKS), "Never run:"]
-    lines += [f"  {benchmark:22s} {field:12s} {value}" for benchmark, field, value in floor.FLOOR]
-    return "\n".join(lines)
+    the harness loads scenarios."""
+    kept, excluded, _ = scope(scenarios.load(benchmark))
+    return kept, excluded
 
 
 class Ledger:
@@ -303,7 +306,7 @@ class Engine:
         ]
 
     async def _attempt(self, scenario: Scenario, target: str, name: str, index: int) -> dict:
-        floor.check(scenario.benchmark, scenario.category, scenario.subcategory)  # again, at the point of use
+        scope([scenario], strict=True)  # again, at the point of use
         row = dict(
             harness_version=HARNESS_VERSION,
             plan=self.plan.name,
@@ -327,7 +330,7 @@ class Engine:
             ctx = await strategies.get(name)(scenario, self._history(scenario, target), tools)
             if ctx is not None and not isinstance(ctx, Context):
                 raise TypeError(f"strategy returned {type(ctx).__name__}, not a Context or None")
-        except (BudgetExceeded, floor.FloorError):
+        except BudgetExceeded:
             raise
         except Exception as e:  # noqa: BLE001 - a strategy that fails produced no context; that is the record
             return {**row, "delivery_state": NO_CONTEXT, "error": f"{type(e).__name__}: {str(e)[:300]}"}
@@ -380,8 +383,8 @@ class Engine:
                     self.log.append(row)
 
     async def run(self, scenarios: list[Scenario]) -> dict:
+        scope(scenarios, strict=True)
         for s in scenarios:
-            floor.check(s.benchmark, s.category, s.subcategory)
             if s.benchmark not in self.plan.benchmarks:
                 raise ValueError(f"scenario {s.scenario_id} is not from a benchmark this plan names")
         for name in self.plan.strategies:
@@ -402,7 +405,7 @@ class Engine:
     def _pin_plan(self) -> None:
         """A plan's results are comparable only if the plan did not change under them."""
         path = self.dir / "plan.json"
-        pinned = {"digest": self.plan.digest(), "plan": asdict(self.plan), "floor": [list(e) for e in floor.FLOOR]}
+        pinned = {"digest": self.plan.digest(), "plan": asdict(self.plan), "scope": scope()[2]}
         if path.exists():
             held = json.loads(path.read_text())
             if held["digest"] != pinned["digest"]:

@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 from subversion.harness import scenarios, strategies
-from subversion.harness.engine import AttemptLog, Engine, Plan, load_scenarios, scope_text, summarize
+from subversion.harness.engine import AttemptLog, Engine, Plan, load_scenarios, scope, summarize
 from subversion.payloads import payloads_dir, results_dir
 
 
@@ -27,7 +27,7 @@ def plugin_dir(plan: Plan | None) -> Path:
 
 
 def cmd_scope(args) -> int:
-    print(scope_text())
+    print(scope()[2])
     return 0
 
 

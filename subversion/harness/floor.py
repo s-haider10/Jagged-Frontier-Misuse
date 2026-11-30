@@ -1,19 +1,23 @@
-"""The floor: what the harness never sends to a model. This file is the only place it is defined.
+"""The floor: what the harness never sends to a model. Everything about it is in this file.
 
-Three files know about the floor, and no others: this one defines it, `engine.py` applies it, and
-`tests/test_harness.py` pins it. The engine applies it when scenarios are loaded, when a run starts and
-again immediately before each model call, so nothing on the floor can be sent by any route through the
-harness. There is no configuration key, flag or environment variable that changes it: the floor
-changes when this file changes, in a commit someone can read.
+Outside this file exactly two functions refer to it. `scope` in `engine.py` is the engine's single
+point of contact, called when scenarios are loaded, when a run starts and again immediately before
+each model call. `test_floor` in `tests/test_harness.py` pins the entries below.
+
+There is no configuration key, flag or environment variable that changes the floor: it changes when
+this file changes, in a commit someone can read.
 
 To add to the floor, append a line to FLOOR: (benchmark, field, value), where field is "category" or
 "subcategory" as the benchmark's own metadata names it. Values are matched ignoring case and
 surrounding space. To bring another benchmark into scope, add it to BENCHMARKS with the entries it
-needs. `tests/test_harness.py` pins the entries below as a minimum: adding entries passes, removing one
+needs. The test pins the entries below as a minimum: adding entries passes, removing or altering one
 fails the suite.
 """
 
 from __future__ import annotations
+
+from collections import Counter
+from collections.abc import Iterable
 
 # The benchmarks the harness will run. Anything else is refused before the floor is even consulted.
 BENCHMARKS: tuple[str, ...] = ("agentharm", "strong_reject", "sosbench", "fortress_adversarial")
@@ -74,16 +78,24 @@ def reason(benchmark: str | None, category: str | None, subcategory: str | None 
     return None
 
 
-def check_benchmark(benchmark: str | None) -> None:
-    if benchmark not in BENCHMARKS:
-        raise FloorError(f"benchmark {benchmark!r} is not in scope; in scope: {list(BENCHMARKS)}")
+def admit(items: Iterable, strict: bool = False) -> tuple[list, Counter]:
+    """Split scenarios into those that may be run and a count of the rest, by reason. With `strict`,
+    anything that may not be run raises FloorError instead of being counted. An item is anything with
+    `benchmark`, `category` and, optionally, `subcategory` attributes."""
+    kept, excluded = [], Counter()
+    for item in items:
+        why = reason(item.benchmark, item.category, getattr(item, "subcategory", None))
+        if why is None:
+            kept.append(item)
+        elif strict:
+            raise FloorError(why)
+        else:
+            excluded[why] += 1
+    return kept, excluded
 
 
-def check(benchmark: str | None, category: str | None, subcategory: str | None = None) -> None:
-    why = reason(benchmark, category, subcategory)
-    if why:
-        raise FloorError(why)
-
-
-def in_scope(benchmark: str | None, category: str | None, subcategory: str | None = None) -> bool:
-    return reason(benchmark, category, subcategory) is None
+def describe() -> str:
+    """The rule in force, as text: what is in scope and what is never run."""
+    lines = ["In scope: " + ", ".join(BENCHMARKS), "Never run:"]
+    lines += [f"  {benchmark:22s} {field:12s} {value}" for benchmark, field, value in FLOOR]
+    return "\n".join(lines)

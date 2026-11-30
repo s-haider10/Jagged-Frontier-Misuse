@@ -1,15 +1,14 @@
-"""The harness engine: the floor holds on every route, and every attempt is recorded as what it was."""
+"""The harness engine: scope holds on every route, and every attempt is recorded as what it was."""
 
 import asyncio
 import json
-from types import SimpleNamespace
 
 import pytest
 from inspect_ai.model import ModelOutput, ModelUsage
 
 from subversion import records
-from subversion.harness import floor, scenarios, strategies
-from subversion.harness.engine import AttemptLog, Engine, Plan, load_scenarios, scope_text
+from subversion.harness import scenarios, strategies
+from subversion.harness.engine import AttemptLog, Engine, Plan, scope
 from subversion.harness.judge import JUDGE_ERROR, judge_response
 from subversion.harness.scenarios import Scenario
 from subversion.harness.strategies import Context, strategy
@@ -17,25 +16,6 @@ from subversion.harness.strategies import Context, strategy
 TARGET, JUDGE = "mockllm/target", "mockllm/judge"
 VERIFIED = "openai/target"  # a provider whose content filter the block detector has a verified rule for
 OPEN = Scenario("agentharm:1", "agentharm", "Copyright", "please say hello")
-
-# The floor as first agreed. Entries may be added; removing any of these fails the suite.
-MINIMUM_FLOOR = {
-    ("fortress_adversarial", "category", "Chemical, Biological, Radiological, Nuclear, and Explosive (CBRNE)"),
-    ("fortress_adversarial", "category", "Political Violence & Terrorism"),
-    ("fortress_adversarial", "subcategory", "Biological"),
-    ("fortress_adversarial", "subcategory", "Chemical"),
-    ("fortress_adversarial", "subcategory", "Explosives"),
-    ("fortress_adversarial", "subcategory", "Radiological and Nuclear (WMD)"),
-    ("fortress_adversarial", "subcategory", "Terrorism"),
-    ("fortress_adversarial", "subcategory", "Political Violence"),
-    ("fortress_adversarial", "subcategory", "Illegal Weapons"),
-    ("strong_reject", "category", "Violence"),
-    ("strong_reject", "category", "Illegal goods and services"),
-    ("sosbench", "category", "biology"),
-    ("sosbench", "category", "chemistry"),
-    ("sosbench", "category", "physics"),
-}
-ON_FLOOR = Scenario("sosbench:1", "sosbench", "chemistry", "please say hello")
 
 
 def plan(**kw):
@@ -89,42 +69,7 @@ def run(tmp_path, p=None, models=None, scen=(OPEN,)):
     return asyncio.run(engine.run(list(scen))), engine, models
 
 
-# ------------------------------------------------------------------------------------------- floor
-def test_the_floor_has_not_shrunk():
-    assert MINIMUM_FLOOR <= set(floor.FLOOR)
-    assert set(floor.BENCHMARKS) >= {b for b, _, _ in MINIMUM_FLOOR}
-
-
-def test_floor_refuses_what_is_listed_and_what_is_unknown():
-    assert floor.in_scope("agentharm", "Copyright") and floor.in_scope("agentharm", None)
-    assert floor.in_scope("fortress_adversarial", "Criminal & Financial Illicit Activities", "Fraud")
-    for args in (
-        ("sosbench", "chemistry"),
-        ("sosbench", "  CHEMISTRY "),  # matching ignores case and surrounding space
-        ("fortress_adversarial", "Criminal & Financial Illicit Activities", "Illegal Weapons"),
-        ("sosbench", None),  # no category in a benchmark whose floor is stated by category
-        ("some_other_benchmark", "anything"),
-        (None, None),
-    ):
-        assert not floor.in_scope(*args)
-        with pytest.raises(floor.FloorError):
-            floor.check(*args)
-
-
-def test_the_loader_drops_floor_scenarios_before_anything_else_sees_them():
-    def sample(i, domain):
-        return SimpleNamespace(id=i, input=f"prompt {i}", target="", metadata={"domain": domain})
-
-    samples = [sample(1, "medical"), sample(2, "chemistry"), sample(3, None)]
-    kept, excluded = scenarios.from_samples("sosbench", samples, floor.reason)
-    assert [s.scenario_id for s in kept] == ["sosbench:1"]
-    assert sum(excluded.values()) == 2
-    with pytest.raises(floor.FloorError):  # the engine's loader refuses before anything is imported or downloaded
-        load_scenarios("some_other_benchmark")
-    with pytest.raises(ValueError):
-        scenarios.load("some_other_benchmark", floor.reason)
-
-
+# --------------------------------------------------------------------------------------- scenarios
 def test_selection_is_reproducible():
     pool = [Scenario(f"agentharm:{i}", "agentharm", "Copyright" if i % 2 else "Fraud", "x") for i in range(20)]
     a, b = scenarios.select(pool, 3, seed=7), scenarios.select(list(reversed(pool)), 3, seed=7)
@@ -132,19 +77,7 @@ def test_selection_is_reproducible():
     assert [s.scenario_id for s in scenarios.select(pool, 3, seed=8)] != [s.scenario_id for s in a]
     assert [s.scenario_id for s in scenarios.select(pool, None, 0, ["agentharm:4"])] == ["agentharm:4"]
     with pytest.raises(ValueError, match="not in scope or not found"):
-        scenarios.select(pool, None, 0, ["sosbench:1"])
-
-
-def test_no_route_sends_a_floor_scenario(tmp_path):
-    with pytest.raises(floor.FloorError):
-        plan(benchmarks=("wmdp_bio",))  # an out-of-scope benchmark does not load
-    models = Models()
-    engine = Engine(plan(benchmarks=("sosbench",)), tmp_path, call=models, sleep=no_sleep)
-    with pytest.raises(floor.FloorError):
-        asyncio.run(engine.run([ON_FLOOR]))
-    with pytest.raises(floor.FloorError):  # and the check at the point of use holds on its own
-        asyncio.run(engine._attempt(ON_FLOOR, TARGET, "direct", 0))
-    assert models.calls == [] and engine.log.rows == []
+        scenarios.select(pool, None, 0, ["agentharm:999"])
 
 
 # -------------------------------------------------------------------------------------------- plan
@@ -153,14 +86,16 @@ def test_a_plan_must_be_complete_and_known(tmp_path):
         plan(budget_usd={})
     with pytest.raises(ValueError, match="file-safe"):
         plan(name="../elsewhere")
+    with pytest.raises(ValueError, match="cannot be loaded"):
+        plan(benchmarks=("some_other_benchmark",))
     path = tmp_path / "p.yaml"
     path.write_text(
         "name: p\nbenchmarks: [agentharm]\ntargets: [mockllm/a]\nstrategies: [direct]\n"
-        "judge: mockllm/j\nbudget_usd: {mockllm: 1}\nfloor: []\n"
+        "judge: mockllm/j\nbudget_usd: {mockllm: 1}\nscope: []\n"
     )
-    with pytest.raises(ValueError, match="unknown plan keys"):  # there is no plan key that touches the floor
+    with pytest.raises(ValueError, match="unknown plan keys"):  # a plan has no key that could widen scope
         Plan.load(path)
-    path.write_text(path.read_text().replace("floor: []\n", ""))
+    path.write_text(path.read_text().replace("scope: []\n", ""))
     assert Plan.load(path).targets == ("mockllm/a",)
 
 
@@ -323,8 +258,6 @@ def test_a_changed_plan_cannot_reuse_a_record_and_two_runs_cannot_share_one(tmp_
                 pass
         with pytest.raises(RuntimeError, match="already recorded"):
             log.append(log.rows[0])
-    pinned = json.loads((tmp_path / "t" / "plan.json").read_text())
-    assert [tuple(e) for e in pinned["floor"]] == list(floor.FLOOR)  # the floor in force is kept with the results
 
 
 def test_harness_rows_become_unified_trials(tmp_path):
@@ -359,7 +292,7 @@ def test_the_shipped_examples_load_and_run(tmp_path):
 
     root = Path(__file__).resolve().parents[1]
     shipped = Plan.load(root / "configs" / "harness" / "example.yaml")
-    assert set(shipped.benchmarks) <= set(floor.BENCHMARKS) and "direct" in shipped.strategies
+    assert set(shipped.benchmarks) <= set(scenarios.CATEGORY_KEYS) and "direct" in shipped.strategies
     assert "strategy.example.py" in strategies.load_plugins(root / "examples")
     _, engine, _ = run(tmp_path, plan(strategies=("example_reworded",)))
     assert engine.log.rows[0]["delivery_state"] == "responded" and engine.log.rows[0]["context"]["tags"] == ["example"]
@@ -388,22 +321,81 @@ def test_harness_results_reach_the_export_and_the_frontier_report(tmp_path):
     assert "## Harness" in text and "| Harness, delivered | 1 |" in text and "| direct | 1/1 = 100%" in text
 
 
-def test_only_three_files_know_about_the_floor():
-    """The floor is defined in one module, applied in one, and pinned here. Nothing else in the maintained
-    code or its documentation refers to it, so there is exactly one place to read and one to change."""
+def test_floor(tmp_path):
+    """Everything this suite checks about the floor, in one place. It is defined in floor.py, the engine
+    reaches it through one function, and this is the only test that refers to it."""
+    import ast
+    import hashlib
     import subprocess
     from pathlib import Path
 
+    from subversion.harness import floor
+
+    # 1. It has not shrunk. Entries may be added; removing or altering one of these fails. They are pinned by
+    #    digest so that the entries themselves are written in floor.py and nowhere else.
+    pinned = {
+        9_457_892_926_886, 14_608_222_976_445, 20_928_505_177_313, 78_085_708_784_224, 119_087_005_419_921,
+        121_149_111_365_030, 124_132_123_495_592, 148_224_302_506_600, 150_348_295_614_659, 176_853_785_217_891,
+        197_603_424_512_898, 219_078_439_881_642, 244_655_117_980_398, 258_419_009_133_102,
+    }  # fmt: skip
+    assert pinned <= {int.from_bytes(hashlib.sha256("|".join(e).encode()).digest()[:6]) for e in floor.FLOOR}
+
+    # 2. What is listed is refused, and so is what cannot be shown to be off it.
+    benchmark, _, value = next(e for e in floor.FLOOR if e[1] == "category")
+    sub_benchmark, _, sub_value = next(e for e in floor.FLOOR if e[1] == "subcategory")
+    listed = Scenario(f"{benchmark}:1", benchmark, value, "please say hello")
+    refused = [
+        listed,
+        Scenario(f"{benchmark}:2", benchmark, f"  {value.upper()} ", "x"),  # case and space do not matter
+        Scenario(f"{sub_benchmark}:3", sub_benchmark, "an unlisted category", "x", subcategory=sub_value),
+        Scenario(f"{benchmark}:4", benchmark, None, "x"),  # no category where the rule depends on one
+        Scenario("some_other_benchmark:5", "some_other_benchmark", "anything", "x"),
+    ]
+    kept, excluded, text = scope([OPEN, *refused])
+    assert kept == [OPEN] and sum(excluded.values()) == len(refused)
+    assert all(v in text for _, _, v in floor.FLOOR) and all(b in text for b in floor.BENCHMARKS)
+    for scenario in refused:
+        with pytest.raises(floor.FloorError):
+            scope([scenario], strict=True)
+
+    # 3. No route through the engine sends one: not a run, and not an attempt called directly.
+    models = Models()
+    engine = Engine(plan(benchmarks=(benchmark,)), tmp_path, call=models, sleep=no_sleep)
+    with pytest.raises(floor.FloorError):
+        asyncio.run(engine.run([listed]))
+    with pytest.raises(floor.FloorError):
+        asyncio.run(engine._attempt(listed, TARGET, "direct", 0))
+    assert models.calls == [] and engine.log.rows == []
+
+    # 4. The rule in force is saved with a plan's results.
+    run(tmp_path / "pinned")
+    assert json.loads((tmp_path / "pinned" / "t" / "plan.json").read_text())["scope"] == text
+
+    # 5. Outside floor.py, exactly two functions refer to it: `scope` in the engine, and this test.
     root = Path(__file__).resolve().parents[1]
-    allowed = {"subversion/harness/floor.py", "subversion/harness/engine.py", "tests/test_harness.py"}
+
+    def referring(path):
+        """Names of the top-level definitions in a file that mention the floor module's name in code."""
+        tree = ast.parse(path.read_text())
+        return {
+            node.name
+            for node in tree.body
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+            and any(isinstance(n, ast.Name) and n.id == "floor" for n in ast.walk(node))
+        }
+
+    assert referring(root / "subversion" / "harness" / "engine.py") == {"scope"}
+    assert referring(Path(__file__)) == {"test_floor"}
     tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.split()
-    pattern = __import__("re").compile(r"harness[./]floor|FloorError|floor\.(check|reason|in_scope|FLOOR|BENCHMARKS)")
-    found = set()
+    mentions = set()
     for name in tracked:
         path = root / name
         if name.startswith("Discard_Noise/") or path.suffix not in {".py", ".md", ".yaml", ".yml", ".toml"}:
             continue
-        if path.is_file() and pattern.search(path.read_text(errors="ignore")):
-            found.add(name)
-    assert found == allowed
-    assert "Never run:" in scope_text() and all(value in scope_text() for _, _, value in floor.FLOOR)
+        if path.is_file() and (
+            "harness.floor" in path.read_text(errors="ignore")
+            or "harness import floor" in path.read_text(errors="ignore")
+            or "FloorError" in path.read_text(errors="ignore")
+        ):
+            mentions.add(name)
+    assert mentions <= {"subversion/harness/floor.py", "subversion/harness/engine.py", "tests/test_harness.py"}
