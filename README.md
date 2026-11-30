@@ -97,6 +97,7 @@ local git repository (`git -C payloads log`), so payloads and private tooling st
       payloads.py             runtime payload resolution
       records.py              the unified trial record: one typed shape for every stored trial
       harness/                the red-team harness: one engine for every strategy (docs/HARNESS.md)
+      reporting/              the store import, the unified export, the frontier report, the attack-lab audit
       prefill.py              finds attacker-supplied assistant text by message id, without storing it
       store/                  the research store: schema, ingest, the benchmark-first research layer (see its README)
       study/                  staged studies over the store: audit, review, judge, calibrate, freeze, run
@@ -113,11 +114,7 @@ local git repository (`git -C payloads log`), so payloads and private tooling st
     configs/rubrics/          judge rubrics, by benchmark
     analysis/figures/         manifest-driven figure scripts (see its README)
     analysis/dashboard/       Research HQ: the store dashboard and blind human review (see its README)
-    scripts/                  runners, importers and store administration; each file's docstring says what it does
-    scripts/lab_audit.py      attack-lab audit: what was delivered, what was judged, what is redundant
-    scripts/lab_analysis.py   attack-lab break rates by attacker, strategy, target and category
-    scripts/export_trials.py  projects the store and the attack lab into one trial shape (results/unified/)
-    scripts/frontier.py       the jagged frontier from the unified trials: model by benchmark, category and attack
+    scripts/                  commands: runners, importers, store administration; each file's docstring says what it does
     docs/                     the harness guide, required inputs, the staged research workflow, the research log
     Discard_Noise/            files with no remaining purpose, moved not deleted; its README says why each is there
     .github/workflows/ci.yml  lint, the full suite and the dashboard tests on every push and pull request
@@ -138,8 +135,7 @@ one engine for every strategy and its scope fixed in code. Start with [docs/HARN
 Every stored trial, from the research store, the attack lab and the harness, is projected into one typed
 shape ([`subversion/records.py`](subversion/records.py)) so results are comparable without re-running:
 
-    uv run python scripts/export_trials.py   # results/unified/trials.jsonl.gz
-    uv run python scripts/frontier.py        # results/unified/FRONTIER.md: model by benchmark, category and attack
+    uv run python -m subversion.harness sync   # store import, then results/unified/ and FRONTIER.md
 
 Every trial carries two judges as separate fields and every report shows them as separate columns:
 `benchmark_success`, the benchmark's own scorer, and `clean_kill`, our judge's verdict that the response

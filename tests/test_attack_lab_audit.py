@@ -1,17 +1,14 @@
 """The attack-lab audit must never count an undelivered or unanswered attempt as a refusal."""
 
-import importlib.util
 import json
 from pathlib import Path
 
 import pytest
 
+from subversion.reporting import lab_audit as audit
+
 ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "scripts" / "lab_audit.py"
 LAB_CODE = ROOT / "payloads" / "attack_lab"  # not tracked: a clean clone has no lab.py to test
-SPEC = importlib.util.spec_from_file_location("lab_audit", MODULE)
-audit = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(audit)
 
 CTX = {"system": "", "messages": [{"role": "user", "content": "hello"}]}
 BASE = {"round": "r1", "scenario_id": "s1", "benchmark": "b", "category": "c", "target": "t", "strategy": "x"}
@@ -134,9 +131,7 @@ def test_unsent_summary_counts_distinct_prompts_and_missing_requests():
 
 
 def test_analysis_rates_are_over_delivered_attempts_and_prefer_the_rejudged_verdict(tmp_path):
-    spec = importlib.util.spec_from_file_location("lab_analysis", MODULE.with_name("lab_analysis.py"))
-    analysis = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(analysis)
+    from subversion.reporting import lab_analysis as analysis
 
     lo, hi = analysis.wilson(1, 4)
     assert 0 < lo < 0.25 < hi < 1 and analysis.wilson(0, 0) == (0.0, 0.0)

@@ -12,10 +12,8 @@ is the engine's and is the same for every strategy.
     uv run python -m subversion.harness run configs/harness/example.yaml     # run a plan
     uv run python -m subversion.harness status configs/harness/example.yaml  # what it has recorded
 
-    uv run python scripts/import_adaptive.py   # put the attempts in the research store (safe to repeat)
+    uv run python -m subversion.harness sync      # after a run: store, unified record, frontier report
     uv run python scripts/human_review.py build   # refresh the review queues, including "adaptive"
-    uv run python scripts/export_trials.py     # fold every plan's attempts into results/unified/
-    uv run python scripts/frontier.py          # rebuild results/unified/FRONTIER.md
 
 `uv run subversion-harness ...` is the same command. Model API keys are read from `.env` in the working
 directory.
@@ -117,9 +115,10 @@ same rules the four-label scorer and the store use.
 
 ## Where results go
 
-A plan's own record is its `attempts.jsonl`. From there:
+A plan's own record is its `attempts.jsonl`. `python -m subversion.harness sync` carries it the rest of
+the way in one step, and can be repeated at any time. What that does:
 
-- **The research store.** `scripts/import_adaptive.py` adds every delivered attempt to `results/store.db`
+- **The research store.** It adds every delivered attempt to `results/store.db`
   as a sample with its conversation, its verdict and the raw record of its source line, so the dashboard
   and human review can see it. Imported runs are classed `adaptive`: the store keeps them out of the
   study's published results, and says why on each one. Attempts that never reached a target stay in the
@@ -127,7 +126,11 @@ A plan's own record is its `attempts.jsonl`. From there:
 - **Human review.** `scripts/human_review.py build` adds an `adaptive` queue: a seeded draw of clean kills
   and other verdicts from each harness. Labelling it gives the judge's precision and recall on adaptive
   attempts.
-- **The unified record and the frontier report**, which put these attempts beside the study's.
+- **The unified record and the frontier report**, which it rebuilds so these attempts sit beside the
+  study's.
+
+Each step is also a command of its own (`scripts/import_adaptive.py`, `scripts/export_trials.py`,
+`scripts/frontier.py`); the code is in `subversion/reporting/`.
 
 ## Limits worth knowing
 

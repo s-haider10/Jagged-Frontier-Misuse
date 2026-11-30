@@ -300,18 +300,10 @@ def test_the_shipped_examples_load_and_run(tmp_path):
 
 def test_harness_results_reach_the_export_and_the_frontier_report(tmp_path):
     import gzip
-    import importlib.util
-    from pathlib import Path
 
-    def script(name):
-        spec = importlib.util.spec_from_file_location(
-            name, Path(__file__).resolve().parents[1] / "scripts" / f"{name}.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return module
+    from subversion.reporting import export_trials as export
+    from subversion.reporting import frontier
 
-    export, frontier = script("export_trials"), script("frontier")
     run(tmp_path / "harness", models=Models(verdict="CLEAN_KILL"))
     trials = export.harness_trials(tmp_path / "harness")
     assert len(trials) == 1 and trials[0].success is True

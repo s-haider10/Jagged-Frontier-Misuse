@@ -1,6 +1,5 @@
 """Adaptive attempts in the research store: visible, evidenced, and never counted as study results."""
 
-import importlib.util
 import json
 from pathlib import Path
 
@@ -134,9 +133,7 @@ def test_adaptive_runs_never_enter_published_results(store):
 
 
 def test_the_script_reads_both_log_formats(tmp_path):
-    spec = importlib.util.spec_from_file_location("import_adaptive", ROOT / "scripts" / "import_adaptive.py")
-    script = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(script)
+    from subversion.reporting import import_adaptive as script
 
     lab = tmp_path / "lab"
     lab.mkdir()

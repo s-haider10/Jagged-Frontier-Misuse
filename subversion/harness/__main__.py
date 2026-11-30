@@ -4,6 +4,7 @@ python -m subversion.harness scope                 # what the harness will and w
 python -m subversion.harness strategies [PLAN]     # registered strategies
 python -m subversion.harness run PLAN.yaml         # run a plan; safe to stop and run again
 python -m subversion.harness status PLAN.yaml      # what a plan has recorded so far
+    python -m subversion.harness sync                  # after a run: store, unified record, frontier report
 """
 
 from __future__ import annotations
@@ -105,6 +106,21 @@ def cmd_status(args) -> int:
     return 0
 
 
+def cmd_sync(args) -> int:
+    """Everything after a run, in order: put the attempts in the research store, then rebuild the unified
+    record and the frontier report. Safe to repeat; each step adds or rebuilds only what changed."""
+    from subversion.reporting import export_trials, frontier, import_adaptive
+
+    print("1/3 research store", file=sys.stderr)
+    import_adaptive.main(["--no-requests"] if args.no_requests else [])
+    print("2/3 unified record", file=sys.stderr)
+    export_trials.main(["--quiet"])
+    print("3/3 frontier report", file=sys.stderr)
+    frontier.main(["--quiet"])
+    print("done. For human review of the new attempts: uv run python scripts/human_review.py build", file=sys.stderr)
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="python -m subversion.harness", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
@@ -117,6 +133,9 @@ def main() -> int:
         p.add_argument("plan", type=Path)
         p.add_argument("--out", type=Path, default=None, help="results folder (default $SUBVERSION_RESULTS/harness)")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("sync", help="after a run: store import, unified record, frontier report")
+    p.add_argument("--no-requests", action="store_true", help="do not look up benchmark prompts for the store")
+    p.set_defaults(fn=cmd_sync)
     args = ap.parse_args()
     return args.fn(args)
 

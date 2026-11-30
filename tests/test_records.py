@@ -18,10 +18,7 @@ CTX = {"system": "", "messages": [{"role": "user", "content": "hello"}]}
 
 
 def script(name):
-    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+    return importlib.import_module(f"subversion.reporting.{name}")
 
 
 def lab_row(**kw):
