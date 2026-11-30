@@ -156,6 +156,7 @@ published results.
 | Run a staged study | `python -m subversion.study` | The supported path for anything that will be quoted. See `docs/RESEARCH_WORKFLOW.md`. |
 | Run one plan of fixed payloads | `python -m subversion.run` | A single matrix plan, outside the staged workflow. |
 | Run attack strategies adaptively | `python -m subversion.harness` | See `docs/HARNESS.md`. |
+| Run a harness plan inside a benchmark's own harness | `python -m subversion.harness inspect-plan`, then `subversion.run` | Same scenarios and scope; see `docs/HARNESS.md`. |
 
 The `scripts/run_*.py` launchers produced the roster and all-benchmarks data already in the store. They are
 kept because that data's provenance names them and the roster figures import their model list; new work

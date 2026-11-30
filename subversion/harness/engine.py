@@ -89,6 +89,8 @@ class Plan:
     max_tokens: int = 4096
     judge_max_response: int = 48000
     strategy_dir: str | None = None  # where strategy plug-ins live; default $SUBVERSION_PAYLOADS/strategies
+    # Only for `inspect-plan`: per-benchmark arguments for the Inspect task, e.g. its grader and judge models.
+    inspect: dict = field(default_factory=dict)
     prices: dict = field(default_factory=dict)  # model id -> [input, output] USD per million tokens
 
     def __post_init__(self):

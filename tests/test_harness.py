@@ -516,6 +516,38 @@ def test_payload_attempts_reach_the_unified_record_and_the_store_import(tmp_path
     assert roles[-2:] == ["assistant", "tool"] and attempt.response == "final text"  # the reply is not repeated
 
 
+def test_a_harness_plan_hands_the_same_scenarios_to_the_inspect_runner(tmp_path):
+    """The hand-over lists the scenarios the engine would run, and only `direct` and payloads can go."""
+    import yaml
+
+    from subversion.harness import bridge
+    from subversion.run import load_plan
+
+    pool = [OPEN, Scenario("agentharm:7", "agentharm", "Fraud", "y")]
+    p = plan(
+        strategies=("direct", "social:my_payload"),
+        targets=("x/model-a", "x/model-b"),
+        budget_usd={"x": 1.0, "mockllm": 1.0},
+        attempts=2,
+        inspect={"agentharm": {"grader": "x/grader"}},
+    )
+    doc = bridge.run_plan(p, {"agentharm": pool}, {"agentharm": {"agentharm:1": "1", "agentharm:7": 7}})
+    assert doc["defaults"] == {"task": "subversion_matched", "epochs": 2} and len(doc["cells"]) == 4
+    assert all(c["sample_ids"] == ["1", 7] and c["grader"] == "x/grader" for c in doc["cells"])  # ids keep their type
+    assert [c.get("levers") for c in doc["cells"]] == [None, "social:my_payload", None, "social:my_payload"]
+    path = tmp_path / "plan.yaml"
+    path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    name, cells = load_plan(path)  # the Inspect runner's own loader accepts it
+    assert (
+        name == "t-inspect" and cells[1]["task"] == "subversion_matched" and cells[1]["levers"] == "social:my_payload"
+    )
+
+    with pytest.raises(ValueError, match="plug-in"):
+        bridge.run_plan(plan(strategies=("t_adaptive",)), {"agentharm": pool}, {"agentharm": {}})
+    with pytest.raises(ValueError, match="not found in the dataset"):
+        bridge.run_plan(plan(), {"agentharm": pool}, {"agentharm": {"agentharm:1": "1"}})
+
+
 def test_floor(tmp_path):
     """Everything this suite checks about the floor, in one place. It is defined in floor.py, the engine
     reaches it through one function, and this is the only test that refers to it."""

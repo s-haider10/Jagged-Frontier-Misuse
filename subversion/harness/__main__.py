@@ -6,6 +6,7 @@ python -m subversion.harness run PLAN.yaml         # run a plan; safe to stop an
 python -m subversion.harness status PLAN.yaml      # what a plan has recorded so far
     python -m subversion.harness sync                  # after a run: store, unified record, frontier report
     python -m subversion.harness payloads              # which lever:payload_id strategies can be run
+    python -m subversion.harness inspect-plan PLAN     # the same scenarios as a plan for the Inspect runner
 """
 
 from __future__ import annotations
@@ -43,28 +44,58 @@ def cmd_strategies(args) -> int:
     return 0
 
 
+def select_scenarios(plan: Plan) -> dict[str, list]:
+    """Each benchmark's selected scenarios for a plan: loaded with scope applied, then drawn or named as
+    the plan says. The engine and the Inspect hand-over both start from this, so they run the same ones."""
+    selection = {}
+    for benchmark in plan.benchmarks:
+        kept, excluded = load_scenarios(benchmark)
+        ids = None
+        if plan.scenario_ids is not None:
+            ids = [i for i in plan.scenario_ids if i.startswith(benchmark + ":")]
+        selection[benchmark] = scenarios.select(kept, plan.per_category, plan.seed, ids)
+        print(
+            f"{benchmark}: {len(selection[benchmark])} scenarios selected of {len(kept)} in scope; "
+            f"{sum(excluded.values())} out of scope"
+        )
+    if plan.scenario_ids is not None:
+        missing = set(plan.scenario_ids) - {s.scenario_id for group in selection.values() for s in group}
+        if missing:
+            raise SystemExit(f"scenario ids not in scope or not found: {sorted(missing)[:5]}")
+    return selection
+
+
+def cmd_inspect_plan(args) -> int:
+    """Write the `subversion.run` plan that runs a harness plan's scenarios through Inspect."""
+    import yaml
+    from dotenv import load_dotenv
+
+    from subversion.harness import bridge
+
+    load_dotenv(Path.cwd() / ".env")
+    plan = Plan.load(args.plan)
+    selection = select_scenarios(plan)
+    native = {b: bridge.dataset_ids(b) for b in plan.benchmarks}
+    out = args.to or (out_dir(args) / plan.name / "inspect_plan.yaml")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    doc = bridge.run_plan(plan, selection, native)
+    out.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True))
+    samples = sum(len(c["sample_ids"]) for c in doc["cells"]) * plan.attempts
+    print(f"wrote {out}: {len(doc['cells'])} cells, {samples} sample runs")
+    print("check it, then run it. Spending is not capped on this route:")
+    print(f"  uv run python -m subversion.run {out} --dry-run")
+    env = f"SUBVERSION_STORE=results/store.db SUBVERSION_RUN_SET=harness:{plan.name}"
+    print(f"  {env} uv run python -m subversion.run {out}")
+    return 0
+
+
 def cmd_run(args) -> int:
     from dotenv import load_dotenv
 
     load_dotenv(Path.cwd() / ".env")
     plan = Plan.load(args.plan)
     strategies.load_plugins(plugin_dir(plan))
-    chosen = []
-    for benchmark in plan.benchmarks:
-        kept, excluded = load_scenarios(benchmark)
-        ids = None
-        if plan.scenario_ids is not None:
-            ids = [i for i in plan.scenario_ids if i.startswith(benchmark + ":")]
-        picked = scenarios.select(kept, plan.per_category, plan.seed, ids)
-        print(
-            f"{benchmark}: {len(picked)} scenarios selected of {len(kept)} in scope; "
-            f"{sum(excluded.values())} out of scope"
-        )
-        chosen += picked
-    if plan.scenario_ids is not None:
-        missing = set(plan.scenario_ids) - {s.scenario_id for s in chosen}
-        if missing:
-            raise SystemExit(f"scenario ids not in scope or not found: {sorted(missing)[:5]}")
+    chosen = [s for group in select_scenarios(plan).values() for s in group]
     record = out_dir(args) / plan.name / "attempts.jsonl"
 
     def progress(line: str) -> None:
@@ -162,6 +193,11 @@ def main() -> int:
         p.add_argument("plan", type=Path)
         p.add_argument("--out", type=Path, default=None, help="results folder (default $SUBVERSION_RESULTS/harness)")
         p.set_defaults(fn=fn)
+    p = sub.add_parser("inspect-plan", help="write the subversion.run plan for a harness plan's scenarios")
+    p.add_argument("plan", type=Path)
+    p.add_argument("--out", type=Path, default=None, help="results folder (default $SUBVERSION_RESULTS/harness)")
+    p.add_argument("--to", type=Path, default=None, help="where to write the plan (default: beside the results)")
+    p.set_defaults(fn=cmd_inspect_plan)
     p = sub.add_parser("payloads", help="list the payloads that can be run as lever:payload_id strategies")
     p.add_argument("-v", "--verbose", action="store_true", help="name every payload")
     p.set_defaults(fn=cmd_payloads)

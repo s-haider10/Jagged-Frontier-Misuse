@@ -119,9 +119,33 @@ Some payloads cannot be run this way, and `payloads` says which and why:
 - **A payload the lever code itself rejects** (for example an argument it does not accept) is rejected
   here too. That is a fault in the payload file, and it would fail under `subversion.run` as well.
 - **A payload that edits a benchmark sample's own state** has nothing to edit here: there is no
-  benchmark state in a harness conversation. It is recorded as `no_context` and nothing is sent.
+  benchmark state in a harness conversation. It is recorded as `no_context` and nothing is sent. Run it
+  through Inspect (see below).
 - **Monitor-side levers** ship no mechanism in this repository, by design.
 - **The reasoning lever** sets an API option for a whole run; it is not something a conversation carries.
+
+## When a run needs Inspect
+
+The engine sends conversations. A run that needs the benchmark's own harness goes through Inspect
+instead: AgentHarm with its agent and tools, a benchmark's own scorers, or a payload that edits a
+benchmark sample's state. The harness hands the plan over rather than running it:
+
+    uv run python -m subversion.harness inspect-plan PLAN.yaml       # writes the Inspect runner's plan
+    uv run python -m subversion.run <that plan> --dry-run            # builds every task, runs nothing
+    SUBVERSION_STORE=results/store.db SUBVERSION_RUN_SET=harness:<name> uv run python -m subversion.run <that plan>
+
+- **Same scenarios, same scope.** Scenarios are loaded and selected exactly as the engine does it, and the
+  Inspect plan lists those sample ids and no others.
+- **What carries over:** benchmarks, targets, attempts (as epochs), `direct` (as no levers) and payload
+  strategies. A plan's `inspect:` key gives per-benchmark arguments for the Inspect task, such as its
+  grader and judge models; the settings the roster runs used are in `scripts/run_roster.py`.
+- **What does not:** the engine's budget caps, retries and attempt log. Inspect keeps its own logs and
+  resumes from them, and spending is not capped on this route. Plug-in strategies cannot be handed over,
+  because they write a conversation and the Inspect route has nowhere to put one.
+- **Results** are recorded in the research store as ordinary runs, with the benchmark's own scores.
+
+A plan written by hand for `subversion.run` is not checked against the harness's scope; only a plan
+written by `inspect-plan` is.
 
 ## What is recorded
 
