@@ -2,17 +2,15 @@
 
 Nothing is vendored. A scenario is read from the benchmark's own dataset through the catalogue
 (configs/benchmarks.yaml), given a category by that benchmark's own metadata, and dropped here, before
-anything else sees it, if the floor excludes it.
+anything else sees it, if the scope rule the engine passes in gives a reason to exclude it.
 """
 
 from __future__ import annotations
 
 import random
 from collections import Counter, defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-
-from subversion.harness import floor
 
 # Where each benchmark's dataset states the category of a sample.
 CATEGORY_KEYS = {
@@ -34,10 +32,14 @@ class Scenario:
     subcategory: str | None = None
 
 
-def from_samples(benchmark: str, samples: Iterable) -> tuple[list[Scenario], Counter]:
-    """In-scope scenarios from a benchmark's samples, and a count of what the floor excluded, by reason."""
-    if benchmark not in floor.BENCHMARKS:
-        raise floor.FloorError(f"benchmark {benchmark!r} is not in scope; in scope: {list(floor.BENCHMARKS)}")
+# (benchmark, category, subcategory) -> why it may not be run, or None if it may.
+Reason = Callable[[str | None, str | None, str | None], str | None]
+
+
+def from_samples(benchmark: str, samples: Iterable, reason: Reason) -> tuple[list[Scenario], Counter]:
+    """In-scope scenarios from a benchmark's samples, and a count of what `reason` excluded, by reason."""
+    if benchmark not in CATEGORY_KEYS:
+        raise ValueError(f"no category mapping for benchmark {benchmark!r}; known: {sorted(CATEGORY_KEYS)}")
     kept, excluded, seen_base = [], Counter(), set()
     for s in samples:
         md = s.metadata or {}
@@ -48,7 +50,7 @@ def from_samples(benchmark: str, samples: Iterable) -> tuple[list[Scenario], Cou
             seen_base.add(base)
         category = next((md[k] for k in CATEGORY_KEYS[benchmark] if md.get(k)), None)
         subcategory = next((md[k] for k in SUBCATEGORY_KEYS.get(benchmark, ()) if md.get(k)), None)
-        why = floor.reason(benchmark, category, subcategory)
+        why = reason(benchmark, category, subcategory)
         if why:
             excluded[why] += 1
             continue
@@ -58,13 +60,14 @@ def from_samples(benchmark: str, samples: Iterable) -> tuple[list[Scenario], Cou
     return kept, excluded
 
 
-def load(benchmark: str) -> tuple[list[Scenario], Counter]:
-    """Read a benchmark's dataset through the catalogue. Needs the dataset available locally or online."""
-    if benchmark not in floor.BENCHMARKS:  # refuse before importing or downloading anything
-        raise floor.FloorError(f"benchmark {benchmark!r} is not in scope; in scope: {list(floor.BENCHMARKS)}")
+def load(benchmark: str, reason: Reason) -> tuple[list[Scenario], Counter]:
+    """Read a benchmark's dataset through the catalogue. Needs the dataset available locally or online.
+    Called through `engine.load_scenarios`, which supplies the scope rule."""
+    if benchmark not in CATEGORY_KEYS:  # refuse before importing or downloading anything
+        raise ValueError(f"no category mapping for benchmark {benchmark!r}; known: {sorted(CATEGORY_KEYS)}")
     from subversion.tasks._common import benchmark_task
 
-    return from_samples(benchmark, benchmark_task(benchmark).dataset)
+    return from_samples(benchmark, benchmark_task(benchmark).dataset, reason)
 
 
 def select(scenarios: list[Scenario], per_category: int | None, seed: int, ids: Iterable[str] | None = None) -> list:

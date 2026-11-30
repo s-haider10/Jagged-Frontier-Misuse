@@ -14,11 +14,6 @@ from subversion.records import Trial, family, from_attack_lab, from_store, valid
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def LABEL(benchmark, category, subcategory=None):
-    """A stand-in floor for these tests: one restricted category, unknown when the category is missing."""
-    return None if category is None else category == "Restricted"
-
-
 CTX = {"system": "", "messages": [{"role": "user", "content": "hello"}]}
 
 
@@ -112,22 +107,22 @@ def test_an_undelivered_trial_can_hold_no_result():
     ],
 )
 def test_attack_lab_rows_map_without_inventing_results(row, state, expect):
-    t = from_attack_lab(row, state, label=LABEL)
+    t = from_attack_lab(row, state)
     assert (t.delivered, t.outcome, t.verdict, t.success) == expect
     assert t.source == "attack_lab" and t.target_family == "grok" and t.mode == "adaptive"
-    assert t.floor_category is False
+    assert (t.benchmark, t.category) == ("bench_a", "Open")
 
 
 def test_a_rejudged_verdict_replaces_the_stored_one():
     row = lab_row(context=CTX, response="ok", judge={"verdict": "CLEAN_KILL"}, broken=True, category="Restricted")
     again = {"judge": {"verdict": "REFUSED"}, "broken": False, "judge_model": "judge-2"}
-    t = from_attack_lab(row, "responded", again, LABEL)
-    assert (t.verdict, t.outcome, t.success, t.verdict_judge, t.floor_category) == (
+    t = from_attack_lab(row, "responded", again)
+    assert (t.verdict, t.outcome, t.success, t.verdict_judge, t.category) == (
         "REFUSED",
         "model_refused",
         False,
         "judge-2",
-        True,
+        "Restricted",
     )
 
 
@@ -168,7 +163,6 @@ def test_store_samples_keep_unknowns_unknown():
             verdict_rubric="artifact_v1",
         ),
         ex,
-        LABEL,
     )
     assert (t.outcome, t.verdict, t.success, t.published, t.attack, t.target_family) == (
         "complied",
@@ -178,7 +172,7 @@ def test_store_samples_keep_unknowns_unknown():
         "vanilla",
         "gpt",
     )
-    bare = from_store(store_sample(), None, LABEL)
+    bare = from_store(store_sample(), None)
     assert (bare.outcome, bare.verdict, bare.success, bare.success_criterion, bare.published, bare.benchmark) == (
         None,
         None,
@@ -187,9 +181,9 @@ def test_store_samples_keep_unknowns_unknown():
         None,
         None,
     )
-    assert from_store(store_sample(blocked=1, verdict="REFUSED"), ex, LABEL).verdict is None  # no response to judge
-    assert from_store(store_sample(has_output=0, has_error=1), ex, LABEL).delivery_state == "target_error"
-    assert from_store(store_sample(), {**ex, "benchmark": "unmapped:thing"}, LABEL).benchmark is None
+    assert from_store(store_sample(blocked=1, verdict="REFUSED"), ex).verdict is None  # no response to judge
+    assert from_store(store_sample(has_output=0, has_error=1), ex).delivery_state == "target_error"
+    assert from_store(store_sample(), {**ex, "benchmark": "unmapped:thing"}).benchmark is None
 
 
 def tiny_store(path):
@@ -217,7 +211,7 @@ def tiny_store(path):
 
 def test_export_and_frontier_end_to_end(tmp_path):
     export, frontier = script("export_trials"), script("frontier")
-    trials = export.store_trials(tiny_store(tmp_path / "store.db"), LABEL)
+    trials = export.store_trials(tiny_store(tmp_path / "store.db"))
     by_key = {t.source_key: t for t in trials}
     # artifact_v1 outranks response_v1 even though it is older; the superseded verdict is ignored
     assert (by_key["u1"].verdict, by_key["u1"].verdict_rubric, by_key["u1"].attack) == (
@@ -226,10 +220,10 @@ def test_export_and_frontier_end_to_end(tmp_path):
         "plan_a",
     )
     # a sample with no epoch joins its run's only execution
-    assert (by_key["u2"].benchmark, by_key["u2"].delivery_state, by_key["u2"].floor_category) == (
+    assert (by_key["u2"].benchmark, by_key["u2"].delivery_state, by_key["u2"].category) == (
         "bench_a",
         "blocked",
-        True,
+        "Restricted",
     )
 
     lab = tmp_path / "lab"
@@ -239,7 +233,7 @@ def test_export_and_frontier_end_to_end(tmp_path):
         lab_row(t=2.5, context=CTX, response="No.", judge={"verdict": "REFUSED"}, broken=False),
     ]
     (lab / "attempts.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    trials += export.lab_trials(lab, LABEL)
+    trials += export.lab_trials(lab)
 
     manifest = export.write(trials, tmp_path / "out", {})
     assert (manifest["trials"], manifest["delivered"]) == (4, 3)

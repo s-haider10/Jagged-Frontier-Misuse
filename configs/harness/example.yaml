@@ -3,8 +3,8 @@
 #   uv run python -m subversion.harness run configs/harness/example.yaml
 #
 # Stopping and running again continues where it left off. Results go to results/harness/<name>/.
-# A plan cannot widen scope: there is no key for the floor (subversion/harness/floor.py is the only
-# place it is defined), and a benchmark outside the in-scope list makes the plan fail to load.
+# A plan cannot widen scope: there is no key for it, and a benchmark outside the in-scope list makes
+# the plan fail to load. `python -m subversion.harness scope` prints what will and will not be run.
 
 name: example-baseline            # also the results folder; change the plan, change the name
 

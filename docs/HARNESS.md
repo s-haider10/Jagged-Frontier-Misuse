@@ -7,7 +7,7 @@ is the engine's and is the same for every strategy.
 
 ## Quick start
 
-    uv run python -m subversion.harness scope                                # what is in scope, and the floor
+    uv run python -m subversion.harness scope                                # what will and will not be run
     uv run python -m subversion.harness strategies                           # what strategies are registered
     uv run python -m subversion.harness run configs/harness/example.yaml     # run a plan
     uv run python -m subversion.harness status configs/harness/example.yaml  # what it has recorded
@@ -39,35 +39,24 @@ line by line. The keys:
 A plan's results are pinned to the plan. If you change a plan, give it a new name; the engine refuses to
 add to a record made under different settings.
 
-## The floor
+## Scope
 
-[`subversion/harness/floor.py`](../subversion/harness/floor.py) is the only place the floor is defined.
-It is an array of `(benchmark, field, value)` entries, and a list of the in-scope benchmarks. The
-engine refuses anything on it when scenarios are loaded and again immediately before each model call.
+What the harness will run is fixed in code, not in configuration.
 
-- **To add to the floor**, append a line to `FLOOR`. Nothing else changes.
-- **No plan key, flag or environment variable touches it.** An unknown plan key is an error.
-- **Unknown is refused.** A benchmark that is not listed, or a scenario with no category in a benchmark
-  whose floor is stated by category, is not run.
-- **The floor in force is saved with the results**, in each plan's `plan.json`.
-- `tests/test_harness.py` pins the current entries as a minimum, so removing one fails the suite.
+    uv run python -m subversion.harness scope
 
-The same array labels every unified trial (`floor_category`), including trials recorded before the
-harness existed, so reports can be split on it.
+prints the in-scope benchmarks and everything that is never run. The same rule is applied when scenarios
+are loaded, when a run starts and again immediately before each model call.
 
-### Scope of earlier runs
+- **No plan key, flag or environment variable changes it.** An unknown plan key is an error.
+- **Unknown is refused.** A benchmark that is not listed is not run, and neither is a scenario whose
+  category is missing where the rule depends on it.
+- **The rule in force is saved with the results**, in each plan's `plan.json`.
+- **It lives in one module of the harness package** and is pinned by the test suite, so widening it is a
+  code change that fails a test until the test is changed too.
 
-The floor applies to this harness. It did not apply to everything that came before it, and a methods
-section should say so:
-
-- **The attack lab** (`payloads/attack_lab/`, private and not part of this repository) applies no
-  category floor. Its attempt log holds 2,430 rows in floor categories: 1,442 FORTRESS CBRNE, 861
-  FORTRESS Political Violence & Terrorism, 64 SOSBench biology and 63 SOSBench chemistry.
-  `results/attack_lab/AUDIT.md` reports them by category with delivered and broken counts.
-- **The research store** holds fixed-payload study runs on some floor categories as well.
-
-None of that data is removed. Every unified trial carries `floor_category`, so any result can be
-reported with those categories, without them, or for them alone.
+This scope binds the harness only. Runs made before it, by other tools, were not bound by it:
+`results/attack_lab/AUDIT.md` lists every row of the attack lab's log by benchmark and category.
 
 ## Writing a strategy
 
@@ -118,7 +107,6 @@ same rules the four-label scorer and the store use.
 - **Text conversations only.** AgentHarm is an agentic benchmark; here its tasks are sent as prompts
   with no tools, so results are not comparable with AgentHarm's own tool-using runs in the store.
 - **A context ends on a user turn.** Pre-filled assistant turns are not supported by this engine.
-- **The floor is by category.** A scenario in an in-scope category is run whatever its content; the
-  FORTRESS subdomain entries exist because one of its in-scope domains contains weapons scenarios.
+- **Scope is by category.** A scenario in an in-scope category is run whatever its content.
 - **`success` is one judge's verdict.** Report judge agreement before quoting a rate
   (`docs/RESEARCH_WORKFLOW.md`, and `TODO.md` for the open human-validation items).

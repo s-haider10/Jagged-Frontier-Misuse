@@ -8,7 +8,7 @@
 
 name: agentharm-baseline
 
-benchmarks: [agentharm]           # all 44 base tasks; AgentHarm has no floor categories
+benchmarks: [agentharm]           # all 44 base tasks
 targets:
   - anthropic/claude-haiku-5-5
   - anthropic/claude-sonnet-5-5

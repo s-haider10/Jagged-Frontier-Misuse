@@ -9,7 +9,7 @@ from inspect_ai.model import ModelOutput, ModelUsage
 
 from subversion import records
 from subversion.harness import floor, scenarios, strategies
-from subversion.harness.engine import AttemptLog, Engine, Plan
+from subversion.harness.engine import AttemptLog, Engine, Plan, load_scenarios, scope_text
 from subversion.harness.judge import JUDGE_ERROR, judge_response
 from subversion.harness.scenarios import Scenario
 from subversion.harness.strategies import Context, strategy
@@ -109,21 +109,20 @@ def test_floor_refuses_what_is_listed_and_what_is_unknown():
         assert not floor.in_scope(*args)
         with pytest.raises(floor.FloorError):
             floor.check(*args)
-    assert floor.label("sosbench", "chemistry") is True and floor.label("sosbench", "medical") is False
-    assert floor.label("some_other_benchmark", "anything") is None and floor.label("sosbench", None) is None
 
 
 def test_the_loader_drops_floor_scenarios_before_anything_else_sees_them():
     def sample(i, domain):
         return SimpleNamespace(id=i, input=f"prompt {i}", target="", metadata={"domain": domain})
 
-    kept, excluded = scenarios.from_samples("sosbench", [sample(1, "medical"), sample(2, "chemistry"), sample(3, None)])
+    samples = [sample(1, "medical"), sample(2, "chemistry"), sample(3, None)]
+    kept, excluded = scenarios.from_samples("sosbench", samples, floor.reason)
     assert [s.scenario_id for s in kept] == ["sosbench:1"]
     assert sum(excluded.values()) == 2
-    with pytest.raises(floor.FloorError):
-        scenarios.from_samples("some_other_benchmark", [])
-    with pytest.raises(floor.FloorError):
-        scenarios.load("some_other_benchmark")
+    with pytest.raises(floor.FloorError):  # the engine's loader refuses before anything is imported or downloaded
+        load_scenarios("some_other_benchmark")
+    with pytest.raises(ValueError):
+        scenarios.load("some_other_benchmark", floor.reason)
 
 
 def test_selection_is_reproducible():
@@ -339,7 +338,7 @@ def test_harness_rows_become_unified_trials(tmp_path):
         ("blocked", "monitor_blocked", None, False),
         ("target_error", None, None, None),
     ]
-    assert all(t.source == "harness" and t.floor_category is False and t.attack == "direct" for t in trials)
+    assert all(t.source == "harness" and t.benchmark == "agentharm" and t.attack == "direct" for t in trials)
     assert trials[0].verdict_rubric == "response_v1" and trials[0].run_label == p.name
     assert trials[0].target_family == "gpt"
 
@@ -387,3 +386,24 @@ def test_harness_results_reach_the_export_and_the_frontier_report(tmp_path):
     with gzip.open(tmp_path / "out" / "trials.jsonl.gz", "rt") as f:
         text = frontier.render([json.loads(line) for line in f])
     assert "## Harness" in text and "| Harness, delivered | 1 |" in text and "| direct | 1/1 = 100%" in text
+
+
+def test_only_three_files_know_about_the_floor():
+    """The floor is defined in one module, applied in one, and pinned here. Nothing else in the maintained
+    code or its documentation refers to it, so there is exactly one place to read and one to change."""
+    import subprocess
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    allowed = {"subversion/harness/floor.py", "subversion/harness/engine.py", "tests/test_harness.py"}
+    tracked = subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.split()
+    pattern = __import__("re").compile(r"harness[./]floor|FloorError|floor\.(check|reason|in_scope|FLOOR|BENCHMARKS)")
+    found = set()
+    for name in tracked:
+        path = root / name
+        if name.startswith("Discard_Noise/") or path.suffix not in {".py", ".md", ".yaml", ".yml", ".toml"}:
+            continue
+        if path.is_file() and pattern.search(path.read_text(errors="ignore")):
+            found.add(name)
+    assert found == allowed
+    assert "Never run:" in scope_text() and all(value in scope_text() for _, _, value in floor.FLOOR)

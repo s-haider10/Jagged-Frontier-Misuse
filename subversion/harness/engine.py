@@ -32,7 +32,7 @@ from pathlib import Path
 
 import yaml
 
-from subversion.harness import floor, strategies
+from subversion.harness import floor, scenarios, strategies
 from subversion.harness.judge import JUDGE_ERROR, judge_response
 from subversion.harness.scenarios import Scenario
 from subversion.harness.strategies import Context, Tools, Turn
@@ -82,8 +82,7 @@ class Plan:
             if not getattr(self, name):
                 raise ValueError(f"plan lists no {name}")
         for b in self.benchmarks:
-            if b not in floor.BENCHMARKS:
-                raise floor.FloorError(f"benchmark {b!r} is not in scope; in scope: {list(floor.BENCHMARKS)}")
+            floor.check_benchmark(b)
         if self.attempts < 1 or self.concurrency < 1 or self.max_retries < 0:
             raise ValueError("attempts and concurrency must be at least 1, max_retries at least 0")
         missing = sorted({provider(m) for m in (*self.targets, self.judge)} - set(self.budget_usd))
@@ -107,6 +106,20 @@ class Plan:
 
 def provider(model: str) -> str:
     return model.split("/")[0]
+
+
+def load_scenarios(benchmark: str) -> tuple[list[Scenario], Counter]:
+    """A benchmark's in-scope scenarios and a count of what was excluded, by reason. This is the only way
+    scenarios are loaded: an out-of-scope benchmark is refused before anything is imported or downloaded."""
+    floor.check_benchmark(benchmark)
+    return scenarios.load(benchmark, floor.reason)
+
+
+def scope_text() -> str:
+    """What the harness will and will not run, for the `scope` command."""
+    lines = ["In scope: " + ", ".join(floor.BENCHMARKS), "Never run:"]
+    lines += [f"  {benchmark:22s} {field:12s} {value}" for benchmark, field, value in floor.FLOOR]
+    return "\n".join(lines)
 
 
 class Ledger:

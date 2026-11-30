@@ -91,7 +91,6 @@ local git repository (`git -C payloads log`), so payloads and private tooling st
       payloads.py             runtime payload resolution
       records.py              the unified trial record: one typed shape for every stored trial
       harness/                the red-team harness: one engine for every strategy (docs/HARNESS.md)
-      harness/floor.py        the floor: the only place it is defined
       prefill.py              finds attacker-supplied assistant text by message id, without storing it
       store/                  the research store: schema, ingest, the benchmark-first research layer (see its README)
       study/                  staged studies over the store: audit, review, judge, calibrate, freeze, run
@@ -125,7 +124,7 @@ Local only, gitignored and never committed: `payloads/` (real payloads and the a
 ## Red-team harness and the unified record
 
 `subversion.harness` runs attack strategies against target models on the four in-scope benchmarks, with
-one engine for every strategy and the floor enforced in code. Start with [docs/HARNESS.md](docs/HARNESS.md).
+one engine for every strategy and its scope fixed in code. Start with [docs/HARNESS.md](docs/HARNESS.md).
 
     uv run python -m subversion.harness scope
     uv run python -m subversion.harness run configs/harness/example.yaml

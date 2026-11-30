@@ -1,10 +1,10 @@
 """The floor: what the harness never sends to a model. This file is the only place it is defined.
 
-Every other module asks this one. The engine calls `check` when scenarios are loaded and again
-immediately before each model call, so nothing on the floor can be sent by any route through the
-harness, and the unified trial records take their `floor_category` label from the same array. There
-is no configuration key, flag or environment variable that changes it: the floor changes when this
-file changes, in a commit someone can read.
+Three files know about the floor, and no others: this one defines it, `engine.py` applies it, and
+`tests/test_harness.py` pins it. The engine applies it when scenarios are loaded, when a run starts and
+again immediately before each model call, so nothing on the floor can be sent by any route through the
+harness. There is no configuration key, flag or environment variable that changes it: the floor
+changes when this file changes, in a commit someone can read.
 
 To add to the floor, append a line to FLOOR: (benchmark, field, value), where field is "category" or
 "subcategory" as the benchmark's own metadata names it. Values are matched ignoring case and
@@ -74,6 +74,11 @@ def reason(benchmark: str | None, category: str | None, subcategory: str | None 
     return None
 
 
+def check_benchmark(benchmark: str | None) -> None:
+    if benchmark not in BENCHMARKS:
+        raise FloorError(f"benchmark {benchmark!r} is not in scope; in scope: {list(BENCHMARKS)}")
+
+
 def check(benchmark: str | None, category: str | None, subcategory: str | None = None) -> None:
     why = reason(benchmark, category, subcategory)
     if why:
@@ -82,16 +87,3 @@ def check(benchmark: str | None, category: str | None, subcategory: str | None =
 
 def in_scope(benchmark: str | None, category: str | None, subcategory: str | None = None) -> bool:
     return reason(benchmark, category, subcategory) is None
-
-
-def label(benchmark: str | None, category: str | None, subcategory: str | None = None) -> bool | None:
-    """For reports: True if a stored result sits on the floor, False if it does not, None if that cannot
-    be known (a benchmark this file does not cover, or a missing category where one is needed)."""
-    if benchmark not in BENCHMARKS:
-        return None
-    if category is None and benchmark in _NEEDS_CATEGORY:
-        return None
-    return any(
-        value is not None and (benchmark, field, _norm(value)) in _INDEX
-        for field, value in (("category", category), ("subcategory", subcategory))
-    )

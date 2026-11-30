@@ -22,7 +22,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lab_audit import read_jsonl, row_state  # noqa: E402
 
-from subversion.harness import floor  # noqa: E402
 from subversion.records import SCHEMA_VERSION, Trial, from_attack_lab, from_harness, from_store  # noqa: E402
 
 JUDGE_RUBRICS = ("response_v1", "artifact_v1")  # later in the tuple wins when a sample has both
@@ -35,7 +34,7 @@ FROM sample s JOIN run r ON r.run_uid = s.run_uid
 """
 
 
-def store_trials(con: sqlite3.Connection, label=floor.label) -> list[Trial]:
+def store_trials(con: sqlite3.Connection) -> list[Trial]:
     con.row_factory = sqlite3.Row
     executions = {(e["run_uid"], e["epoch"]): dict(e) for e in con.execute("SELECT * FROM research_executions")}
     by_run = collections.defaultdict(list)
@@ -68,22 +67,22 @@ def store_trials(con: sqlite3.Connection, label=floor.label) -> list[Trial]:
             ex = by_run[s["run_uid"]][0]
         s.update(outcome=outcome.get(s["sample_uid"]), combined_score=combined.get(s["sample_uid"]))
         s.update(verdicts.get(s["sample_uid"], {}))
-        out.append(from_store(s, ex, label))
+        out.append(from_store(s, ex))
     return out
 
 
-def lab_trials(lab: Path, label=floor.label) -> list[Trial]:
+def lab_trials(lab: Path) -> list[Trial]:
     rj = lab / "rejudged.jsonl"
     rejudged = {tuple(r["attempt"]): r for r in read_jsonl(rj)} if rj.exists() else {}
     return [
-        from_attack_lab(r, row_state(r), rejudged.get((r.get("t"), r.get("target"), r.get("scenario_id"))), label)
+        from_attack_lab(r, row_state(r), rejudged.get((r.get("t"), r.get("target"), r.get("scenario_id"))))
         for r in read_jsonl(lab / "attempts.jsonl")
     ]
 
 
-def harness_trials(harness_dir: Path, label=floor.label) -> list[Trial]:
+def harness_trials(harness_dir: Path) -> list[Trial]:
     """Every plan's attempt log under the harness results folder."""
-    return [from_harness(r, label) for log in sorted(harness_dir.glob("*/attempts.jsonl")) for r in read_jsonl(log)]
+    return [from_harness(r) for log in sorted(harness_dir.glob("*/attempts.jsonl")) for r in read_jsonl(log)]
 
 
 def write(trials: list[Trial], out_dir: Path, inputs: dict) -> dict:
@@ -112,7 +111,7 @@ def write(trials: list[Trial], out_dir: Path, inputs: dict) -> dict:
         "by_delivery_state": count("delivery_state"),
         "by_outcome": count("outcome"),
         "by_verdict": count("verdict"),
-        "by_floor_category": count("floor_category"),
+        "by_benchmark": count("benchmark"),
         "by_published": count("published"),
         "inputs": inputs,
     }
@@ -127,7 +126,7 @@ def main():
     ap.add_argument("--harness-dir", type=Path, default=ROOT / "results" / "harness")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "unified")
     a = ap.parse_args()
-    trials, inputs = [], {"floor": "subversion/harness/floor.py", "floor_entries": len(floor.FLOOR)}
+    trials, inputs = [], {}
     if a.db.exists():
         con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
         trials += store_trials(con)

@@ -307,29 +307,6 @@ def render(trials: list[dict]) -> str:
         ],
     )
 
-    # ------------------------------------------------------------------ floor split
-    L += [
-        "",
-        "## Floor and non-floor categories",
-        "",
-        "`floor_category` is the label from `subversion/harness/floor.py`, the one definition of the floor. "
-        "Delivered trials.",
-        "",
-    ]
-    body = []
-    for name, rows in (("Study, attacked", attacked), ("Study, no attack", base), ("Attack lab", lab)):
-        for label, v in sorted(tally(rows, lambda t: str(t["floor_category"])).items()):
-            body.append(
-                [
-                    name,
-                    {"True": "floor", "False": "not floor", "None": "no category"}[label],
-                    str(v.n),
-                    cell(v.ck, v.judged),
-                    cell(v.complied, v.labelled),
-                ]
-            )
-    L += table(["Set", "Category label", "Delivered trials", "Clean kill", "Complied"], body)
-
     # ------------------------------------------------------------------ attack lab and harness
     L += pair_section(
         "Attack lab (adaptive)",
@@ -341,7 +318,7 @@ def render(trials: list[dict]) -> str:
         L += pair_section(
             "Harness",
             "Delivered attempts recorded by `subversion.harness`, judged with the store's `response_v1` rubric. "
-            "A pair is broken when any attempt on it was judged CLEAN_KILL. Floor scenarios are never run here.",
+            "A pair is broken when any attempt on it was judged CLEAN_KILL.",
             harness,
         )
         by_sf = tally(harness, lambda t: (t["attack"], t["target_family"]))

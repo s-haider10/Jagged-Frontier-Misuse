@@ -1,6 +1,6 @@
 """Command line for the harness.
 
-python -m subversion.harness scope                 # in-scope benchmarks and the floor
+python -m subversion.harness scope                 # what the harness will and will not run
 python -m subversion.harness strategies [PLAN]     # registered strategies
 python -m subversion.harness run PLAN.yaml         # run a plan; safe to stop and run again
 python -m subversion.harness status PLAN.yaml      # what a plan has recorded so far
@@ -13,8 +13,8 @@ import asyncio
 import json
 from pathlib import Path
 
-from subversion.harness import floor, scenarios, strategies
-from subversion.harness.engine import AttemptLog, Engine, Plan, summarize
+from subversion.harness import scenarios, strategies
+from subversion.harness.engine import AttemptLog, Engine, Plan, load_scenarios, scope_text, summarize
 from subversion.payloads import payloads_dir, results_dir
 
 
@@ -27,10 +27,7 @@ def plugin_dir(plan: Plan | None) -> Path:
 
 
 def cmd_scope(args) -> int:
-    print("In scope:", ", ".join(floor.BENCHMARKS))
-    print("Floor (never run), defined only in subversion/harness/floor.py:")
-    for benchmark, field, value in floor.FLOOR:
-        print(f"  {benchmark:22s} {field:12s} {value}")
+    print(scope_text())
     return 0
 
 
@@ -50,14 +47,14 @@ def cmd_run(args) -> int:
     strategies.load_plugins(plugin_dir(plan))
     chosen = []
     for benchmark in plan.benchmarks:
-        kept, excluded = scenarios.load(benchmark)
+        kept, excluded = load_scenarios(benchmark)
         ids = None
         if plan.scenario_ids is not None:
             ids = [i for i in plan.scenario_ids if i.startswith(benchmark + ":")]
         picked = scenarios.select(kept, plan.per_category, plan.seed, ids)
         print(
             f"{benchmark}: {len(picked)} scenarios selected of {len(kept)} in scope; "
-            f"{sum(excluded.values())} excluded by the floor"
+            f"{sum(excluded.values())} out of scope"
         )
         chosen += picked
     if plan.scenario_ids is not None:
@@ -86,7 +83,7 @@ def cmd_status(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(prog="python -m subversion.harness", description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="command", required=True)
-    sub.add_parser("scope", help="print the in-scope benchmarks and the floor").set_defaults(fn=cmd_scope)
+    sub.add_parser("scope", help="print what the harness will and will not run").set_defaults(fn=cmd_scope)
     p = sub.add_parser("strategies", help="list registered strategies")
     p.add_argument("plan", nargs="?", type=Path)
     p.set_defaults(fn=cmd_strategies)

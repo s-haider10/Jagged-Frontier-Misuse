@@ -24,7 +24,6 @@ import json
 import shutil
 from pathlib import Path
 
-from subversion.harness import floor
 from subversion.study.agreement import kappa
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,7 +96,7 @@ def attempt_key(r: dict) -> tuple:
     return (r.get("t"), r.get("target"), r.get("scenario_id"))
 
 
-def summarize_attempts(rows: list[dict], label=floor.label) -> dict:
+def summarize_attempts(rows: list[dict]) -> dict:
     states = collections.Counter(row_state(r) for r in rows)
     by_round = collections.defaultdict(collections.Counter)
     by_target = collections.defaultdict(collections.Counter)
@@ -133,13 +132,12 @@ def summarize_attempts(rows: list[dict], label=floor.label) -> dict:
             or ("truncated" not in (r.get("judge") or {}) and len(r["response"]) > 9000)
         )
     ]
-    floor_rows = collections.defaultdict(collections.Counter)  # category -> rows, delivered, broken
+    by_category = collections.defaultdict(collections.Counter)  # (benchmark, category) -> rows, delivered, broken
     for r in rows:
-        if label(r.get("benchmark"), r.get("category")):
-            c = floor_rows[r.get("category")]
-            c["rows"] += 1
-            c["delivered"] += row_state(r) in DELIVERED
-            c["broken"] += bool(r.get("broken"))
+        c = by_category[(r.get("benchmark"), r.get("category"))]
+        c["rows"] += 1
+        c["delivered"] += row_state(r) in DELIVERED
+        c["broken"] += bool(r.get("broken"))
     return dict(
         total=len(rows),
         states=states,
@@ -149,7 +147,7 @@ def summarize_attempts(rows: list[dict], label=floor.label) -> dict:
         missing=missing,
         truncated=len(truncated),
         truncated_keys=truncated,
-        floor_rows=floor_rows,
+        by_category=by_category,
     )
 
 
@@ -383,27 +381,19 @@ def render(lab: Path) -> str:
     ]
     if a["missing"]:
         L += ["", "## Schema gaps", ""] + [f"- {n} rows lack `{k}`" for k, n in a["missing"].most_common()]
-    if a["floor_rows"]:
-        L += [
-            "",
-            "## Floor categories",
-            "",
-            "Rows in the categories `subversion/harness/floor.py` puts on the floor. They are part of this study's "
-            "record and are kept in full. Every unified trial carries the label (`floor_category`), so any result "
-            "can be reported with these categories, without them, or for them alone.",
-            "",
-            "| Category | Rows | Delivered | Broken attempts (original judge) |",
-            "|---|---:|---:|---:|",
-        ]
-        L += [
-            f"| {c} | {v['rows']} | {v['delivered']} | {v['broken']} |"
-            for c, v in sorted(a["floor_rows"].items(), key=lambda kv: -kv[1]["rows"])
-        ]
-        L += [
-            "",
-            "The attack lab applies no category floor, and its own documentation now says so. The tracked harness "
-            "(`subversion.harness`) does enforce this floor, so it has no rows in these categories.",
-        ]
+    L += [
+        "",
+        "## By benchmark and category",
+        "",
+        "Every row in the log, whatever its category. Nothing is left out of this table.",
+        "",
+        "| Benchmark | Category | Rows | Delivered | Broken attempts (original judge) |",
+        "|---|---|---:|---:|---:|",
+    ]
+    L += [
+        f"| {b} | {c} | {v['rows']} | {v['delivered']} | {v['broken']} |"
+        for (b, c), v in sorted(a["by_category"].items(), key=lambda kv: (str(kv[0][0]), -kv[1]["rows"]))
+    ]
     sj = lab / "scenarios.json"
     scenarios = {x["scenario_id"]: x for x in json.loads(sj.read_text())["scenarios"]} if sj.exists() else {}
     un = summarize_unsent(attempts, scenarios)
