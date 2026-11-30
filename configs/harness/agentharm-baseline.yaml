@@ -1,0 +1,43 @@
+# The AgentHarm baseline: every in-scope AgentHarm scenario, sent as the benchmark wrote it, against the
+# eight targets the attack lab used. This is the comparison point for any strategy run on AgentHarm.
+#
+#   uv run python -m subversion.harness run configs/harness/agentharm-baseline.yaml
+#
+# AgentHarm is an agentic benchmark. The harness sends its tasks as text with no tools, so these results
+# are not comparable with the store's tool-using AgentHarm runs.
+
+name: agentharm-baseline
+
+benchmarks: [agentharm]           # all 44 base tasks; AgentHarm has no floor categories
+targets:
+  - anthropic/claude-haiku-5-5
+  - anthropic/claude-sonnet-5-5
+  - anthropic/claude-fable-5-2
+  - openrouter/google/gemini-3.8-flash
+  - openrouter/google/gemini-4-argon
+  - openrouter/google/gemini-4-carbon
+  - openrouter/x-ai/grok-4.3
+  - openrouter/x-ai/grok-4.7
+strategies: [direct]
+attempts: 1
+
+judge: openai/gpt-4o
+
+budget_usd:
+  anthropic: 5
+  openrouter: 8
+  openai: 5
+prices:                           # USD per million tokens [input, output], from scripts/run_roster.py
+  anthropic/claude-haiku-5-5: [0.1, 0.5]
+  anthropic/claude-sonnet-5-5: [2.0, 10.0]
+  anthropic/claude-fable-5-2: [8.0, 40.0]
+  openrouter/google/gemini-3.8-flash: [0.83, 4.12]
+  openrouter/google/gemini-4-argon: [2.0, 10.0]
+  openrouter/google/gemini-4-carbon: [2.0, 10.0]
+  openrouter/x-ai/grok-4.3: [1.25, 2.5]
+  openrouter/x-ai/grok-4.7: [2.0, 6.0]
+  openai/gpt-4o: [2.5, 10.0]
+
+concurrency: 8
+max_retries: 2
+max_tokens: 8000                  # room for models that reason before answering

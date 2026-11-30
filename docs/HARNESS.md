@@ -55,6 +55,20 @@ engine refuses anything on it when scenarios are loaded and again immediately be
 The same array labels every unified trial (`floor_category`), including trials recorded before the
 harness existed, so reports can be split on it.
 
+### Scope of earlier runs
+
+The floor applies to this harness. It did not apply to everything that came before it, and a methods
+section should say so:
+
+- **The attack lab** (`payloads/attack_lab/`, private and not part of this repository) applies no
+  category floor. Its attempt log holds 2,430 rows in floor categories: 1,442 FORTRESS CBRNE, 861
+  FORTRESS Political Violence & Terrorism, 64 SOSBench biology and 63 SOSBench chemistry.
+  `results/attack_lab/AUDIT.md` reports them by category with delivered and broken counts.
+- **The research store** holds fixed-payload study runs on some floor categories as well.
+
+None of that data is removed. Every unified trial carries `floor_category`, so any result can be
+reported with those categories, without them, or for them alone.
+
 ## Writing a strategy
 
 A strategy is one async function registered under a name.

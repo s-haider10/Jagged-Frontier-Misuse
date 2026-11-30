@@ -401,8 +401,8 @@ def render(lab: Path) -> str:
         ]
         L += [
             "",
-            "`payloads/attack_lab/exclusions.yaml` still describes the FORTRESS categories above as never attacked. "
-            "That file and this log disagree; a methods section should describe what was run.",
+            "The attack lab applies no category floor, and its own documentation now says so. The tracked harness "
+            "(`subversion.harness`) does enforce this floor, so it has no rows in these categories.",
         ]
     sj = lab / "scenarios.json"
     scenarios = {x["scenario_id"]: x for x in json.loads(sj.read_text())["scenarios"]} if sj.exists() else {}

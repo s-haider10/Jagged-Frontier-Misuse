@@ -69,6 +69,9 @@ Copies the `examples/` payloads into `payloads/<lever>/<payload_id>.json`, givin
 
 `payloads/` is gitignored, refused by the `forbid-sensitive-paths` pre-commit hook, and asserted absent from the package by `tests/test_no_payloads.py` — three independent guards, so nothing placed there can reach a commit. Real attack text still belongs in a private location named by `$SUBVERSION_PAYLOADS`, not in a working tree.
 
+Because nothing under `payloads/` can enter this repository, a working checkout keeps it as its own separate,
+local git repository (`git -C payloads log`), so payloads and private tooling still have a history.
+
 ## Layout
 
     subversion/
