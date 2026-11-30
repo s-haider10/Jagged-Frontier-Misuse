@@ -158,9 +158,9 @@ published results.
 | Run attack strategies adaptively | `python -m subversion.harness` | See `docs/HARNESS.md`. |
 | Run a harness plan inside a benchmark's own harness | `python -m subversion.harness inspect-plan`, then `subversion.run` | Same scenarios and scope; see `docs/HARNESS.md`. |
 
-The `scripts/run_*.py` launchers produced the roster and all-benchmarks data already in the store. They are
-kept because that data's provenance names them and the roster figures import their model list; new work
-should use the three entry points above.
+`scripts/run_roster.py` and `scripts/run_full_matrix.py` launched the roster data already in the store. They
+are kept because that data's provenance names them and the roster figures import the model list; new work
+should use the entry points above.
 
 ## The matrix
 

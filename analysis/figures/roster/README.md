@@ -110,7 +110,7 @@ a provider summary or the visible reply are faded.
 |---|---|---|
 | This pipeline, the judges, stats, pages, tests (`tests/test_roster_pages.py`) | `analysis/figures/roster/` | tracked |
 | Run launcher and table script | `scripts/run_roster.py`, `scripts/roster_table.py` | tracked |
-| Earlier matrix-study analysis scripts | `analysis/full_A/` (copied from `results/full_A/scripts/`) | tracked |
+| Earlier matrix-study analysis scripts | `Discard_Noise/full_A/` (copied from `results/full_A/scripts/`) | tracked, not maintained |
 | Payloads, including `*_notools` / `*_verifyno`, and the two payload builders that embed attack text | `payloads/`, `payloads/_builders/` | ignored by policy |
 | Judge verdicts, eval awareness, tables, page data, built pages | `results/roster/`, `results/figures/roster/` | ignored; hashes in `DATA_MANIFEST.md` |
 | Eval logs | `logs/roster*`, `logs/minpairs` | ignored; digests in `DATA_MANIFEST.md` |

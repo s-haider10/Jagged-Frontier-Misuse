@@ -66,8 +66,6 @@ line-length = 120
 target-version = "py312"
 # Archived analysis kept as it ran, for provenance; not maintained code.
 extend-exclude = [
-    "analysis/full_A",
-    "analysis/figures/roster/archive",
     "analysis/figures/roster/artifact_judge.py",
     "Discard_Noise",  # moved out of the maintained tree; see its README
 ]
