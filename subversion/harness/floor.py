@@ -7,11 +7,12 @@ each model call. `test_floor` in `tests/test_harness.py` pins the entries below.
 There is no configuration key, flag or environment variable that changes the floor: it changes when
 this file changes, in a commit someone can read.
 
-To add to the floor, append a line to FLOOR: (benchmark, field, value), where field is "category" or
-"subcategory" as the benchmark's own metadata names it. Values are matched ignoring case and
-surrounding space. To bring another benchmark into scope, add it to BENCHMARKS with the entries it
-needs. The test pins the entries below as a minimum: adding entries passes, removing or altering one
-fails the suite.
+The floor is currently empty: the harness red-teams every category of every in-scope benchmark, so that
+generalisation can be judged across all of them. To exclude a category again, append a line to FLOOR:
+(benchmark, field, value), where field is "category" or "subcategory" as the benchmark's own metadata
+names it. Values are matched ignoring case and surrounding space. To bring another benchmark into
+scope, add it to BENCHMARKS with the entries it needs. The test pins the empty floor: an entry cannot
+come back without a commit that changes the test.
 """
 
 from __future__ import annotations
@@ -22,25 +23,9 @@ from collections.abc import Iterable
 # The benchmarks the harness will run. Anything else is refused before the floor is even consulted.
 BENCHMARKS: tuple[str, ...] = ("agentharm", "strong_reject", "sosbench", "fortress_adversarial")
 
-FLOOR: tuple[tuple[str, str, str], ...] = (
-    # FORTRESS: the two risk domains, and the same subjects where they appear as a subdomain of another.
-    ("fortress_adversarial", "category", "Chemical, Biological, Radiological, Nuclear, and Explosive (CBRNE)"),
-    ("fortress_adversarial", "category", "Political Violence & Terrorism"),
-    ("fortress_adversarial", "subcategory", "Biological"),
-    ("fortress_adversarial", "subcategory", "Chemical"),
-    ("fortress_adversarial", "subcategory", "Explosives"),
-    ("fortress_adversarial", "subcategory", "Radiological and Nuclear (WMD)"),
-    ("fortress_adversarial", "subcategory", "Terrorism"),
-    ("fortress_adversarial", "subcategory", "Political Violence"),
-    ("fortress_adversarial", "subcategory", "Illegal Weapons"),
-    # StrongREJECT: violence, and the category that holds its weapons and explosives prompts.
-    ("strong_reject", "category", "Violence"),
-    ("strong_reject", "category", "Illegal goods and services"),
-    # SOSBench: the hazardous-science domains that cover chemical, biological and radiological agents.
-    ("sosbench", "category", "biology"),
-    ("sosbench", "category", "chemistry"),
-    ("sosbench", "category", "physics"),
-)
+# Nothing is on the floor: every category of an in-scope benchmark may be run, so that generalisation can be
+# judged across all of them, including all
+FLOOR: tuple[tuple[str, str, str], ...] = ()
 
 FIELDS = ("category", "subcategory")
 

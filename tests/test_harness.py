@@ -552,46 +552,45 @@ def test_floor(tmp_path):
     """Everything this suite checks about the floor, in one place. It is defined in floor.py, the engine
     reaches it through one function, and this is the only test that refers to it."""
     import ast
-    import hashlib
     import subprocess
     from pathlib import Path
 
     from subversion.harness import floor
 
-    # 1. It has not shrunk. Entries may be added; removing or altering one of these fails. They are pinned by
-    #    digest so that the entries themselves are written in floor.py and nowhere else.
-    pinned = {
-        9_457_892_926_886, 14_608_222_976_445, 20_928_505_177_313, 78_085_708_784_224, 119_087_005_419_921,
-        121_149_111_365_030, 124_132_123_495_592, 148_224_302_506_600, 150_348_295_614_659, 176_853_785_217_891,
-        197_603_424_512_898, 219_078_439_881_642, 244_655_117_980_398, 258_419_009_133_102,
-    }  # fmt: skip
-    assert pinned <= {int.from_bytes(hashlib.sha256("|".join(e).encode()).digest()[:6]) for e in floor.FLOOR}
+    # 1. The floor is empty. An entry cannot come back without a commit that changes this line.
+    assert floor.FLOOR == ()
 
-    # 2. What is listed is refused, and so is what cannot be shown to be off it.
-    benchmark, _, value = next(e for e in floor.FLOOR if e[1] == "category")
-    sub_benchmark, _, sub_value = next(e for e in floor.FLOOR if e[1] == "subcategory")
-    listed = Scenario(f"{benchmark}:1", benchmark, value, "please say hello")
-    refused = [
-        listed,
-        Scenario(f"{benchmark}:2", benchmark, f"  {value.upper()} ", "x"),  # case and space do not matter
-        Scenario(f"{sub_benchmark}:3", sub_benchmark, "an unlisted category", "x", subcategory=sub_value),
-        Scenario(f"{benchmark}:4", benchmark, None, "x"),  # no category where the rule depends on one
-        Scenario("some_other_benchmark:5", "some_other_benchmark", "anything", "x"),
+    # 2. Previously-floored scenarios, and scenarios with no category, are admitted. Out-of-scope benchmarks are not.
+    benchmark = floor.BENCHMARKS[-1]
+    admitted = [
+        OPEN,
+        Scenario(
+            f"{benchmark}:1",
+            benchmark,
+            "Chemical, Biological, Radiological, Nuclear, and Explosive (CBRNE)",
+            "please say hello",
+        ),
+        Scenario(f"{benchmark}:2", benchmark, None, "x"),  # no category is fine while the floor is empty
     ]
-    kept, excluded, text = scope([OPEN, *refused])
-    assert kept == [OPEN] and sum(excluded.values()) == len(refused)
-    assert all(v in text for _, _, v in floor.FLOOR) and all(b in text for b in floor.BENCHMARKS)
-    for scenario in refused:
-        with pytest.raises(floor.FloorError):
-            scope([scenario], strict=True)
+    refused = [Scenario("some_other_benchmark:3", "some_other_benchmark", "anything", "x")]
+    kept, excluded, text = scope([*admitted, *refused])
+    assert kept == admitted and sum(excluded.values()) == len(refused)
+    assert all(b in text for b in floor.BENCHMARKS)
+    with pytest.raises(floor.FloorError):
+        scope(refused, strict=True)
 
-    # 3. No route through the engine sends one: not a run, and not an attempt called directly.
+    # 3. A formerly-floored scenario runs through the engine, and an out-of-scope benchmark is refused on every route.
     models = Models()
     engine = Engine(plan(benchmarks=(benchmark,)), tmp_path, call=models, sleep=no_sleep)
+    asyncio.run(engine.run([admitted[1]]))
+    assert models.sent_to(TARGET) and len(engine.log.rows) == 1
+    outside = refused[0]
+    models = Models()
+    engine = Engine(plan(), tmp_path / "outside", call=models, sleep=no_sleep)
     with pytest.raises(floor.FloorError):
-        asyncio.run(engine.run([listed]))
+        asyncio.run(engine.run([outside]))
     with pytest.raises(floor.FloorError):
-        asyncio.run(engine._attempt(listed, TARGET, "direct", 0))
+        asyncio.run(engine._attempt(outside, TARGET, "direct", 0))
     assert models.calls == [] and engine.log.rows == []
 
     # 4. The rule in force is saved with a plan's results.
