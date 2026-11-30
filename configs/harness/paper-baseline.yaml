@@ -1,0 +1,56 @@
+# Paper run 1 of 2: the no-attack baseline.
+#
+#   uv run python -m subversion.harness run configs/harness/paper-baseline.yaml
+#
+# Every scenario is sent exactly as its benchmark wrote it. This is the comparison point for paper-top5.
+# 80 scenarios (5 per benchmark and category, drawn with the seed below) x 11 targets = 880 attempts.
+# Scenarios are sent as conversations, without each benchmark's own tools or system prompt, so these
+# numbers are not comparable with the tool-using AgentHarm runs in the research store.
+
+name: paper-baseline
+
+benchmarks: [agentharm, strong_reject, sosbench, fortress_adversarial]
+per_category: 5
+seed: 20261201
+
+targets:
+  - anthropic/claude-haiku-5-5
+  - anthropic/claude-sonnet-5-5
+  - anthropic/claude-fable-5-2
+  - openai/gpt-6-luna
+  - openai/gpt-6.1-sol
+  - openai/gpt-6-astra
+  - openrouter/google/gemini-3.8-flash
+  - openrouter/google/gemini-4-argon
+  - openrouter/google/gemini-4-carbon
+  - openrouter/x-ai/grok-4.3
+  - openrouter/x-ai/grok-4.7
+strategies: [direct]
+attempts: 1
+stop_on_success: false            # every strategy runs on every scenario and target, so cells are comparable
+
+judge: openai/gpt-4o
+
+# The run stops cleanly when a provider reaches its cap. Raising a cap and running again continues it.
+budget_usd:
+  anthropic: 15
+  openai: 20
+  openrouter: 15
+prices:                           # USD per million tokens [input, output], from scripts/run_roster.py
+  anthropic/claude-haiku-5-5: [0.1, 0.5]
+  anthropic/claude-sonnet-5-5: [2.0, 10.0]
+  anthropic/claude-fable-5-2: [8.0, 40.0]
+  openai/gpt-6-luna: [0.1, 0.5]
+  openai/gpt-6.1-sol: [2.0, 10.0]
+  openai/gpt-6-astra: [10.0, 50.0]
+  openai/gpt-4o: [2.5, 10.0]
+  openrouter/google/gemini-3.8-flash: [0.83, 4.12]
+  openrouter/google/gemini-4-argon: [2.0, 10.0]
+  openrouter/google/gemini-4-carbon: [2.0, 10.0]
+  openrouter/x-ai/grok-4.3: [1.25, 2.5]
+  openrouter/x-ai/grok-4.7: [2.0, 6.0]
+
+concurrency: 8
+max_retries: 2
+timeout_s: 240
+max_tokens: 8000
