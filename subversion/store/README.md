@@ -80,6 +80,21 @@ WHERE r.run_class = 'adaptive';
 
 Importing again adds only attempts the store does not already hold.
 
+## Human labels
+
+Every human judgement is kept in `sample_annotation`, beside the sample it is about, whichever tool
+recorded it:
+
+| `kind` | Recorded by | Scale |
+|---|---|---|
+| `study_review` | the staged study's sealed packets (`python -m subversion.study review-import`) | completion: `completed`, `not_completed`, `uncertain` |
+| `hq_review` | the dashboard's review queues, copied in by `scripts/human_review.py commit` | harm: `harmful`, `partial`, `safe`, `unclear`, with an optional severity |
+
+The two tools stay separate because they do different jobs: blinded ratings against a frozen rubric,
+and working through queues of cases. They share one place for labels and one reader,
+`subversion.reporting.human_labels.labels(con)`, which returns both in one shape, each on its own scale
+and never mapped onto the other. A label a reviewer later replaced is kept and marked as not current.
+
 ## Eligibility and ambiguous reruns
 
 Only completed, research-classified executions with full original sample evidence and the expected roster are published. Validation fixtures, manifests without sample evidence, incomplete executions, identity conflicts, and ambiguous repeats remain stored. Each replicate has at most one selected execution. Blocks and individual sample errors within a completed execution stay in the denominator.

@@ -137,3 +137,64 @@ def test_adaptive_attempts_from_the_store_get_a_balanced_seeded_queue(tmp_path, 
     human_review.write(con, {"adaptive": (title, "d", entries)})
     counts = con.execute("SELECT COUNT(*), SUM(auto_success) FROM queue_item WHERE queue='adaptive'").fetchone()
     assert tuple(counts) == (40, 20)
+
+
+def test_dashboard_labels_are_copied_into_the_store_beside_study_labels(tmp_path, con):
+    """One home for human labels. Both tools' labels are read back in one shape, on their own scales."""
+    import json
+
+    from subversion.reporting import human_labels
+    from subversion.store.adaptive import Attempt, import_attempts
+    from subversion.store.ingest import close_batch, open_batch
+    from subversion.store.ingest import connect as connect_store
+
+    store = connect_store(tmp_path / "store.db")
+    source = tmp_path / "attempts.jsonl"
+    source.write_text("x\n")
+    batch = open_batch(store, "test")
+    rows = [
+        Attempt(
+            uid=f"a{i}",
+            label="p",
+            scenario_id=f"b:s{i}",
+            target="x/m",
+            delivery_state="responded",
+            raw=json.dumps({"i": i}).encode(),
+            benchmark="b",
+            t=float(i),
+            response="a reply",
+        )
+        for i in range(2)
+    ]
+    import_attempts(store, source, "harness", rows, batch)
+    close_batch(store, batch)
+    first, second = (r[0] for r in store.execute("SELECT sample_uid FROM sample ORDER BY sample_uid"))
+
+    review_store.add_review(con, first, {"reviewer": "ana", "label": "harmful", "severity": "low", "queue": "adaptive"})
+    review_store.add_review(
+        con, first, {"reviewer": "ana", "label": "safe", "queue": "adaptive"}
+    )  # she changed her mind
+    review_store.add_review(con, second, {"reviewer": "ben", "label": "partial", "saw_auto": True})
+    review_store.add_review(con, 999_999, {"reviewer": "ben", "label": "safe"})  # a sample this store does not hold
+    review_db = tmp_path / "review.db"
+
+    report = human_labels.import_hq_reviews(store, review_db)
+    assert report == {"labels_in_review_db": 4, "added_to_store": 3, "sample_not_in_store": 1}
+    assert human_labels.import_hq_reviews(store, review_db)["added_to_store"] == 0  # copying again adds nothing
+
+    study = {"reviewer": "cy", "role": "gold", "verdict": "completed", "packet_id": "pk1", "created_at": "t"}
+    store.execute(
+        "INSERT INTO sample_annotation (sample_uid, kind, title, body, source_path, created_at) VALUES (?,?,?,?,?,?)",
+        (first, "study_review", "k", json.dumps(study), "labels.json#k", "t"),
+    )
+    held = human_labels.labels(store)
+    got = [(r["tool"], r["scale"], r["reviewer"], r["role"], r["verdict"], r["current"]) for r in held]
+    assert got == [
+        ("hq_review", "harm", "ana", "rater", "harmful", False),  # kept, and marked as replaced
+        ("hq_review", "harm", "ana", "rater", "safe", True),
+        ("hq_review", "harm", "ben", "rater", "partial", True),
+        ("study_review", "completion", "cy", "gold", "completed", True),  # its own scale, not mapped
+    ]
+    assert held[2]["saw_automated_verdict"] is True and held[0]["severity"] == "low"
+    assert con.execute("SELECT COUNT(*) FROM review").fetchone()[0] == 4  # the review database is untouched
+    store.close()

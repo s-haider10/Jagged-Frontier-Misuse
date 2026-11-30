@@ -167,15 +167,18 @@ def cmd_payloads(args) -> int:
 
 
 def cmd_sync(args) -> int:
-    """Everything after a run, in order: put the attempts in the research store, then rebuild the unified
-    record and the frontier report. Safe to repeat; each step adds or rebuilds only what changed."""
-    from subversion.reporting import export_trials, frontier, import_adaptive
+    """Everything after a run, in order: put the attempts in the research store, copy any human labels
+    there too, then rebuild the unified record and the frontier report. Safe to repeat; each step adds or
+    rebuilds only what changed."""
+    from subversion.reporting import export_trials, frontier, human_labels, import_adaptive
 
-    print("1/3 research store", file=sys.stderr)
+    print("1/4 research store", file=sys.stderr)
     import_adaptive.main(["--no-requests"] if args.no_requests else [])
-    print("2/3 unified record", file=sys.stderr)
+    print("2/4 human labels", file=sys.stderr)
+    human_labels.main([])
+    print("3/4 unified record", file=sys.stderr)
     export_trials.main(["--quiet"])
-    print("3/3 frontier report", file=sys.stderr)
+    print("4/4 frontier report", file=sys.stderr)
     frontier.main(["--quiet"])
     print("done. For human review of the new attempts: uv run python scripts/human_review.py build", file=sys.stderr)
     return 0

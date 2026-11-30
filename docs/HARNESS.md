@@ -182,7 +182,8 @@ the way in one step, and can be repeated at any time. What that does:
   log, which the store also holds verbatim.
 - **Human review.** `scripts/human_review.py build` adds an `adaptive` queue: a seeded draw of clean kills
   and other verdicts from each harness. Labelling it gives the judge's precision and recall on adaptive
-  attempts.
+  attempts. `sync` copies saved labels into the research store, where the staged study's labels already
+  live.
 - **The unified record and the frontier report**, which it rebuilds so these attempts sit beside the
   study's.
 

@@ -4,6 +4,7 @@
     .venv/bin/python scripts/human_review.py build      # (re)build the review queues
     .venv/bin/python scripts/human_review.py report     # human vs automated judge, per queue/benchmark
     .venv/bin/python scripts/human_review.py export --out results/human_review/reviews.csv
+    .venv/bin/python scripts/human_review.py commit     # copy the labels into the research store
 
 Queues live in results/human_review/review.db beside the read-only research store; HQ serves them at
 /analysis/dashboard/review.html and writes labels there. Rebuilding replaces the queues and never
@@ -42,6 +43,7 @@ from pathlib import Path
 from review_store import LABELS, connect
 
 from subversion.records import benchmark_verdict
+from subversion.reporting import human_labels
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -422,11 +424,13 @@ def report(con) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=["build", "report", "export"])
+    ap.add_argument("command", choices=["build", "report", "export", "commit"])
     ap.add_argument("--store", type=Path, default=STORE)
     ap.add_argument("--db", type=Path, default=REVIEW_DB)
     ap.add_argument("--out", type=Path)
     a = ap.parse_args(argv)
+    if a.command == "commit":  # copy the labels into the research store, beside the samples they are about
+        return human_labels.main(["--db", str(a.store), "--review-db", str(a.db)])
     con = connect(a.db)
     if a.command == "build":
         queues = build(load(a.store))
