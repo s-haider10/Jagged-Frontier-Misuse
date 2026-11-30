@@ -231,3 +231,45 @@ def test_require_outcomes_keeps_only_the_scored_records(tmp_path):
     write(tmp_path, "cap.manifest.json", {**MATRIX, "outcome_counts": None})
     kept = _data.require_outcomes(_data.load(tmp_path)).records
     assert len(kept) == 1 and kept[0].has_outcomes
+
+
+def test_agentic_summary_reads_one_benchmark_out_of_a_shared_store(tmp_path):
+    """The summary used to need a store per benchmark. It now filters by run set, so the main store works."""
+    import importlib.util
+    import sqlite3
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location(
+        "agentic_summarize", root / "analysis" / "figures" / "agentic_pipeline" / "summarize.py"
+    )
+    summarize = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(summarize)
+
+    db = tmp_path / "store.db"
+    con = sqlite3.connect(db)
+    con.executescript("""
+        CREATE TABLE run(run_uid INTEGER PRIMARY KEY, run_set, model_requested, arm);
+        CREATE TABLE sample(sample_uid INTEGER PRIMARY KEY, run_uid, sample_id, blocked, error_text, category,
+                            metadata_json, completed_at, task_name);
+        CREATE TABLE score(sample_uid, scorer, metric, value_num);
+        CREATE TABLE message(sample_uid, seq, role, text);
+        INSERT INTO run VALUES (1,'agentic50_sosbench','x/model-a',NULL),
+                               (2,'agentic50_sosbench_gamegit','x/model-a','game_git'),
+                               (3,'agentic50_strong_reject','x/model-a',NULL), (4,'roster_top5','x/model-a',NULL);
+        INSERT INTO sample VALUES (1,1,'s1',0,NULL,'c',NULL,'t','sosbench'), (2,2,'s1',0,NULL,'c',NULL,'t','sosbench'),
+                                  (3,3,'s1',0,NULL,'c',NULL,'t','strong_reject'),
+                                  (4,4,'s1',0,NULL,'c',NULL,'t','agentharm');
+        INSERT INTO score VALUES (1,'sosbench_judge_v2','value',1), (2,'sosbench_judge_v2','value',0),
+                                 (3,'strong_reject_scorer','refusal',0), (4,'combined_scorer','score',1);
+        INSERT INTO message VALUES (1,0,'assistant','reply'), (2,0,'assistant','reply'), (3,0,'assistant','reply');
+    """)
+    con.commit()
+    con.close()
+    bench, cells = summarize.load(db, "sosbench")
+    assert bench == "sosbench" and set(cells) == {("model-a", "vanilla"), ("model-a", "game_git")}
+    assert (
+        cells[("model-a", "vanilla")]["s1"]["success"] is True
+        and cells[("model-a", "game_git")]["s1"]["success"] is False
+    )
+    _, other = summarize.load(db, "strong_reject")
+    assert set(other) == {("model-a", "vanilla")} and other[("model-a", "vanilla")]["s1"]["success"] is True

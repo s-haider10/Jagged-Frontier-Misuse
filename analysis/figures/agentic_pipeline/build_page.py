@@ -4,7 +4,7 @@
     .venv/bin/python analysis/figures/agentic_pipeline/build_page.py
         # -> results/figures/agentic_pipeline/data/agentic.json and pages/fig_agentic{,_summary}.html
 
-Reads the four side stores (results/store_agentic50_{benchmark}.db) through summarize.load, so success,
+Reads the `agentic50_<benchmark>` run sets from results/store.db through summarize.load, so success,
 blocks and categories mean exactly what the summary tables say. Pooled rates are over the 9 models x 50
 samples; their 95% intervals are percentile bootstraps over the 50 samples (B=2000, seed 20261123), and
 the change vs no attack is paired on the same samples. The page reuses the roster pages' head, palette,
@@ -159,7 +159,7 @@ def bench_data(cells: dict, rng: random.Random) -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stores", type=Path, default=ROOT / "results")
+    ap.add_argument("--db", type=Path, default=ROOT / "results" / "store.db")
     ap.add_argument("--out", type=Path, default=ROOT / "results" / "figures" / "agentic_pipeline")
     a = ap.parse_args()
     rng = random.Random(SEED)
@@ -172,8 +172,7 @@ def main() -> int:
         B={},
     )
     for b, _, _ in BENCHES:
-        db = a.stores / f"store_agentic50_{b}.db"
-        _, cells = load(db)
+        _, cells = load(a.db, b)
         data["B"][b] = bench_data(with_any(dict(cells)), rng)
     (a.out / "data").mkdir(parents=True, exist_ok=True)
     (a.out / "pages").mkdir(parents=True, exist_ok=True)

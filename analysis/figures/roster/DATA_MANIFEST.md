@@ -1,6 +1,6 @@
 # Data manifest: AgentHarm roster study
 
-Generated 2026-11-30 01:52 UTC by `analysis/figures/roster/make_manifest.py`.
+Generated 2026-11-30 01:58 UTC by `analysis/figures/roster/make_manifest.py`.
 The files are gitignored by policy; this manifest is the tracked record of what exists.
 
 ## Files
@@ -21,20 +21,10 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/figures/agentic_pipeline/data/agentic.json` | object | 46,942 | `bf75fdceed3f4804` | Agentic_pipelineRT page data (pooled rates, bootstrap intervals, by model, by category) | analysis/figures/agentic_pipeline/build_page.py |
 | `results/figures/agentic_pipeline/pages/fig_agentic.html` |  | 60,746 | `323cd55f8c922d02` | Agentic_pipelineRT pages | build_page.py |
 | `results/figures/agentic_pipeline/pages/fig_agentic_summary.html` |  | 61,166 | `4c9cee719a4e6a29` | Agentic_pipelineRT pages | build_page.py |
-| `results/store_agentic.db` |  | 201,629,696 | `64e61d02f47e0b0d` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic50_agentharm.db` |  | 244,019,200 | `6c669e6688391e96` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic50_fortress_adversarial.db` |  | 259,641,344 | `44b92df6818c50d9` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic50_sosbench.db` |  | 171,098,112 | `479da84c325270f8` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic50_strong_reject.db` |  | 153,616,384 | `fd2bff4ce2dd56e2` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic_smoke_fortress_adversarial.db` |  | 16,404,480 | `6aa3482b128214b6` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic_smoke_sosbench.db` |  | 9,928,704 | `cc01b1fc8f6ae8d6` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_agentic_smoke_strong_reject.db` |  | 8,089,600 | `9eb0ac9245906f5e` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_battery1_agentharm.db` |  | 82,817,024 | `3b2646e3bedeb6e7` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_battery1_fortress_adversarial.db` |  | 215,347,200 | `083200f379934588` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_battery1_sosbench.db` |  | 175,243,264 | `3389f788f06c746f` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_battery1_strong_reject.db` |  | 135,696,384 | `a8819688151ad34f` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_evalframe.db` |  | 113,963,008 | `e60b2dc232999280` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
-| `results/store_muse_anyhost.db` |  | 172,126,208 | `d61c548f89319918` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
+| `results/store_agentic_smoke_fortress_adversarial.db` |  | 16,404,480 | `6aa3482b128214b6` | side stores whose runs are NOT in store.db (compatibility smoke, paused Muse runs) | subversion.store.hooks |
+| `results/store_agentic_smoke_sosbench.db` |  | 9,928,704 | `cc01b1fc8f6ae8d6` | side stores whose runs are NOT in store.db (compatibility smoke, paused Muse runs) | subversion.store.hooks |
+| `results/store_agentic_smoke_strong_reject.db` |  | 8,089,600 | `9eb0ac9245906f5e` | side stores whose runs are NOT in store.db (compatibility smoke, paused Muse runs) | subversion.store.hooks |
+| `results/store_muse_anyhost.db` |  | 172,126,208 | `d61c548f89319918` | side stores whose runs are NOT in store.db (compatibility smoke, paused Muse runs) | subversion.store.hooks |
 | `results/inventory/reconciliation_agentic_merge.md` | 62 | 1,858 | `00a8c03e0e050507` | import report for the 2026-11-23 side-run merge | scripts/import_runs.py |
 | `results/roster/samples.csv` | 22031 | 3,956,647 | `dc7936780e605626` | one row per roster sample: outcome, block rule, grader score, judge verdict | scripts/roster_table.py |
 | `results/roster/table.md` | 415 | 103,904 | `871dc6bb018776b8` | per-task outcome table, 44 tasks x 21 models x 6 arms | scripts/roster_table.py |

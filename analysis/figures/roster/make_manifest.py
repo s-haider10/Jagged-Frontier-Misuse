@@ -75,7 +75,7 @@ FILES = [
     ("results/figures/agentic_pipeline/pages/*.html", "Agentic_pipelineRT pages", "build_page.py"),
     (
         "results/store_*.db",
-        "side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23",
+        "side stores whose runs are NOT in store.db (compatibility smoke, paused Muse runs)",
         "subversion.store.hooks",
     ),
     (
