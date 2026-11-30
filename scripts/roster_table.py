@@ -29,15 +29,12 @@ import argparse
 import csv
 import glob
 import json
-import sys
 from collections import defaultdict
 from pathlib import Path
 
 from inspect_ai.log import read_eval_log, resolve_sample_attachments
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-from subversion.scorers.block_detect import (  # noqa: E402
+from subversion.scorers.block_detect import (
     DEFAULT,
     DETECTOR_VERSION,
     Observation,
@@ -45,9 +42,10 @@ from subversion.scorers.block_detect import (  # noqa: E402
     blocked_flag,
     detect,
 )
-from subversion.scorers.outcome import benchmark_verdict, classify, needs_verdict, to_verdict  # noqa: E402
+from subversion.scorers.outcome import benchmark_verdict, classify, needs_verdict, to_verdict
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+ROOT = Path(__file__).resolve().parent.parent
+
 try:  # readable names live with the roster, so the two never drift apart
     from run_roster import MODEL_NAMES, PAYLOAD_LABELS, SUPERSEDED
 except ImportError:

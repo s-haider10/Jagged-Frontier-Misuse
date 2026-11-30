@@ -18,14 +18,11 @@ import gzip
 import hashlib
 import json
 import sqlite3
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lab_audit import read_jsonl, row_state  # noqa: E402
+from lab_audit import read_jsonl, row_state
 
-from subversion.records import (  # noqa: E402
+from subversion.records import (
     BENCHMARK_RULES,
     SCHEMA_VERSION,
     Trial,
@@ -33,6 +30,9 @@ from subversion.records import (  # noqa: E402
     from_harness,
     from_store,
 )
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 JUDGE_RUBRICS = ("response_v1", "artifact_v1")  # later in the tuple wins when a sample has both
 

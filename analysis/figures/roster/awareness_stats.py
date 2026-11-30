@@ -18,13 +18,11 @@ import collections
 import json
 import re
 import sqlite3
-import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
 RUN_SETS = ("roster_top5_pilot", "roster_top5", "roster_top5_carbon_rerun")
 B, SEED = 2000, 20261118
 

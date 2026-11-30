@@ -18,13 +18,14 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lab_audit import row_state  # noqa: E402
+from lab_audit import row_state
 
-from subversion.records import LAB_SUCCESS, VERDICTS, from_attack_lab  # noqa: E402
-from subversion.store.adaptive import Attempt, import_attempts  # noqa: E402
-from subversion.store.ingest import close_batch, connect, open_batch  # noqa: E402
+from subversion.records import LAB_SUCCESS, VERDICTS, from_attack_lab
+from subversion.store.adaptive import Attempt, import_attempts
+from subversion.store.ingest import close_batch, connect, open_batch
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 LAB_RUBRIC = ("attack_lab_v1", "1")
 

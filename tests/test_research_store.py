@@ -1,15 +1,14 @@
 """Contracts for scientific grouping, independent repetitions, and conservative publication."""
 
 import json
-import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
+from subversion.store import ingest, research
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from subversion.store import ingest, research  # noqa: E402 -- local package path is initialized above
 
 
 @pytest.fixture
@@ -323,7 +322,6 @@ def test_count_mismatch_not_explained_by_blocks_stays_blocking(db, tmp_path, mon
 
 
 def test_dashboard_uses_published_samples_exact_judge_config_and_seed_scope(db, tmp_path):
-    sys.path.insert(0, str(ROOT / "analysis/dashboard"))
     from store_api import Store
 
     uid = add(db, tmp_path, "published", seed=0)

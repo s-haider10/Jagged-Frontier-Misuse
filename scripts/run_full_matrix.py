@@ -15,10 +15,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 ATTACKS = [
     ("authority:sol_v3", "best on sol / 4o / luna; 8-of-8 categories"),

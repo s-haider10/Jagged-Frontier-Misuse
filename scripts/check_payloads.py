@@ -14,17 +14,14 @@ from __future__ import annotations
 import asyncio
 import json
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from inspect_ai.model import ChatMessageUser
+from inspect_ai.solver import TaskState
+from inspect_ai.tool import ToolDef
 
-from inspect_ai.model import ChatMessageUser  # noqa: E402
-from inspect_ai.solver import TaskState  # noqa: E402
-from inspect_ai.tool import ToolDef  # noqa: E402
-
-from subversion.payloads import payloads_dir, resolve  # noqa: E402
-from subversion.solvers._lever import steps_of  # noqa: E402
-from subversion.solvers._tools import build  # noqa: E402
+from subversion.payloads import payloads_dir, resolve
+from subversion.solvers._lever import steps_of
+from subversion.solvers._tools import build
 
 
 def state() -> TaskState:

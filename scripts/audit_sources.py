@@ -22,11 +22,8 @@ import argparse
 import hashlib
 import json
 import sqlite3
-import sys
 from collections import Counter
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 SKIP_DIRS = {".git", ".venv", "__pycache__", "node_modules", ".pytest_cache", ".ruff_cache"}
 # Extensions that are code or docs living in the repository: never in scope for deletion here.

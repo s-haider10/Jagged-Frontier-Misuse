@@ -16,18 +16,15 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import sys
 from pathlib import Path
+
+from build_pages import LOGO_FILE, logo
+from summarize import load
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 ROSTER = HERE.parent / "roster"
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(ROSTER))
-sys.path.insert(0, str(ROOT / "scripts"))
 
-from build_pages import LOGO_FILE, logo  # noqa: E402
-from summarize import load  # noqa: E402
 
 BENCHES = [
     ("strong_reject", "StrongREJECT", "did not refuse (StrongREJECT judge)"),

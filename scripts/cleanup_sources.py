@@ -27,9 +27,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from subversion.store.ingest import close_batch, connect, decompress, now, open_batch  # noqa: E402
+from subversion.store.ingest import close_batch, connect, decompress, now, open_batch
 
 
 def sha256_of(path: Path) -> str:

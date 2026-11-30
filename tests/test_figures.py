@@ -1,16 +1,14 @@
 """The figure scripts must fail loudly and never substitute mock data for real manifests."""
 
 import json
-import sys
 from itertools import pairwise
 from pathlib import Path
 
+import _data
 import pytest
 
 FIGURES = Path(__file__).resolve().parents[1] / "analysis" / "figures"
-sys.path.insert(0, str(FIGURES))
 
-import _data  # noqa: E402
 
 SCORED = {
     "manifest_version": 1,

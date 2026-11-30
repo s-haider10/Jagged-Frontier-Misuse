@@ -17,14 +17,14 @@ import collections
 import gzip
 import json
 import statistics
-import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lab_analysis import cell, short, spread, table  # noqa: E402
+from lab_analysis import cell, short, spread, table
 
-from subversion.records import BENCHMARK_RULES  # noqa: E402
+from subversion.records import BENCHMARK_RULES
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 MIN_CELL = 20  # cells with fewer judged trials are shown but left out of spread figures
 MIN_ATTACK = 200  # attacks with fewer judged trials are left out of the transfer table

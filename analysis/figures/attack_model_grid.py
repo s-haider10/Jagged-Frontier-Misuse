@@ -21,18 +21,15 @@ from __future__ import annotations
 
 import argparse
 import csv
-import sys
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from _style import write_table  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.patches import FancyBboxPatch  # noqa: E402
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _style import write_table  # noqa: E402
 
 # Sequential encoding: ONE hue, light -> dark. Anchored on the reference palette's red (slot 8),
 # the hue that reads as harm. Validated as a sequential ramp: lightness monotone, adjacent dL all

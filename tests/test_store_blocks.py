@@ -8,19 +8,18 @@ any OpenRouter host was a block or not depending on nothing. These pin the repla
 import importlib.util
 import json
 import shutil
-import sys
 import zipfile
 from pathlib import Path
 
 from inspect_ai.log import EvalError, EvalSample
 from inspect_ai.model import ModelOutput
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from subversion.scorers.block_detect import DETECTOR_VERSION
+from subversion.store import ingest
+from subversion.store.blocks import rederive
 
-from subversion.scorers.block_detect import DETECTOR_VERSION  # noqa: E402
-from subversion.store import ingest  # noqa: E402
-from subversion.store.blocks import rederive  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
+
 
 GEMINI_403 = (
     'ModelGenerateError(\'\\nRequest:\\n{"messages": []}\\n\\n'

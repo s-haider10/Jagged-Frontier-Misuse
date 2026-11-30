@@ -39,12 +39,12 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "analysis" / "dashboard"))
-sys.path.insert(0, str(ROOT))
-from review_store import LABELS, connect  # noqa: E402
+from review_store import LABELS, connect
 
-from subversion.records import benchmark_verdict  # noqa: E402
+from subversion.records import benchmark_verdict
+
+ROOT = Path(__file__).resolve().parents[1]
+
 
 STORE = ROOT / "results" / "store.db"
 REVIEW_DB = ROOT / "results" / "human_review" / "review.db"

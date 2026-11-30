@@ -19,16 +19,15 @@ import argparse
 import collections
 import json
 import sqlite3
-import sys
 from pathlib import Path
+
+from stats import RUN_SETS
+
+from subversion.study.agreement import kappa
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(HERE))
 
-from stats import RUN_SETS  # noqa: E402
-
-from subversion.study.agreement import kappa  # noqa: E402
 
 EPOCH2 = ("roster_epoch2",)
 

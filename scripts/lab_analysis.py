@@ -12,13 +12,11 @@ from __future__ import annotations
 import argparse
 import collections
 import statistics
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from lab_audit import DELIVERED, LAB, NO_CONTEXT, RESPONDED, read_jsonl, row_state  # noqa: E402
+from lab_audit import DELIVERED, LAB, NO_CONTEXT, RESPONDED, read_jsonl, row_state
 
-from subversion.study.agreement import wilson as _wilson  # noqa: E402
+from subversion.study.agreement import wilson as _wilson
 
 MIN_CELL = 5  # cells with fewer delivered attempts (or pairs) are shown but left out of spread figures
 MIN_STRATEGY = 30  # strategies with fewer delivered attempts are pooled as free-form

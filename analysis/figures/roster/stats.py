@@ -29,16 +29,14 @@ import math
 import os
 import re
 import sqlite3
-import sys
 from pathlib import Path
 
 import numpy as np
+import run_roster as rr
 
 from subversion.study.agreement import mcnemar_exact
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
-import run_roster as rr  # noqa: E402 -- readable names live with the roster
 
 # Inputs. Add a run set here (e.g. "minpairs_oa") to fold a later run into the same tables.
 RUN_SETS = ("roster_top5_pilot", "roster_top5", "roster_top5_carbon_rerun")

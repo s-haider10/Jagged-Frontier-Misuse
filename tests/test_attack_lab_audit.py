@@ -207,11 +207,9 @@ class FakeClient:
 
 def judge(content, response="No."):
     import asyncio
-    import sys
 
     if not (LAB_CODE / "lab.py").exists():
         pytest.skip("payloads/attack_lab is not present")
-    sys.path.insert(0, str(LAB_CODE))
     import lab
 
     sc = {"benchmark": "b", "request": "say hello"}

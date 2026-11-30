@@ -7,17 +7,14 @@ re-judging does not overwrite, and no rate is computed over a silently shrunken 
 
 import json
 import sqlite3
-import sys
 import zipfile
 from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
+from subversion.store import ingest
 
-from subversion.store import ingest  # noqa: E402
+ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
@@ -451,7 +448,6 @@ def test_verify_detects_corrupted_evidence(con, batch, tmp_path):
 
 
 def test_api_exposes_only_named_views_and_binds_filter_values(con, batch, tmp_path, monkeypatch):
-    sys.path.insert(0, str(ROOT / "analysis" / "dashboard"))
     import serve
 
     ingest.import_eval_log(con, make_eval(tmp_path, samples=[sample()]), batch)

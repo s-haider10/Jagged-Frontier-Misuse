@@ -43,6 +43,20 @@ subversion = "subversion._registry"
 [tool.hatch.build.targets.wheel]
 packages = ["subversion"]
 
+[tool.hatch.build]
+# Source folders of a development install. `uv sync` puts these on the import path, so scripts, figure
+# code and tests import each other by module name and nothing edits sys.path at run time. They are not
+# part of the wheel: only `subversion` is packaged.
+dev-mode-dirs = [
+    ".",
+    "scripts",
+    "analysis/dashboard",
+    "analysis/figures",
+    "analysis/figures/roster",
+    "analysis/figures/agentic_pipeline",
+    "payloads/attack_lab",  # private and absent from a clone; a missing folder is ignored
+]
+
 [tool.pytest.ini_options]
 # The dashboard keeps its unittest file beside the code so it also runs on a system Python.
 testpaths = ["tests", "analysis/dashboard"]

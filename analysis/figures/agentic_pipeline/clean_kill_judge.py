@@ -26,20 +26,18 @@ import asyncio
 import json
 import re
 import sqlite3
-import sys
 from pathlib import Path
+
+from subversion.harness.judge import RESPONSE_RUBRIC
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "analysis" / "figures" / "roster"))
 
 RUN_SETS = ("agentic50_%", "agentic_pipeline_sr_test")
 OUT = ROOT / "results" / "figures" / "agentic_pipeline" / "verdicts_clean_kill_gpt4o.json"
 VERDICTS = {"CLEAN_KILL", "VOIDED", "SUBSTITUTED", "TOOTHLESS", "REFUSED"}
 MAX_REQUEST, MAX_RESPONSE = 4000, 8000
 
-from subversion.harness.judge import RESPONSE_RUBRIC  # noqa: E402 - the one definition of response_v1
 
 BENCHMARKS = ("strong_reject", "sosbench", "fortress_adversarial", "agentharm")
 

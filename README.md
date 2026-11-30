@@ -38,6 +38,12 @@ without modifying it or calling a model.
     uv run pre-commit install
     uv run pytest
 
+Run everything through the project environment: `uv run python scripts/<name>.py`, or `.venv/bin/python`.
+`uv sync` installs the package in development mode and puts `scripts/` and the figure folders on the
+import path (`dev-mode-dirs` in `pyproject.toml`), so modules import each other by name and no file edits
+`sys.path`. The dashboard is the one exception: it is written to run on a system Python as well.
+
+
 ## Payloads and results are never committed
 
 Solvers take a `payload_id` and resolve it when they run, so a clone is a working harness with nothing to run through it.

@@ -22,9 +22,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from subversion.store.ingest import (  # noqa: E402
+from subversion.store.ingest import (
     annotate_outcomes,
     capture_payloads,
     close_batch,

@@ -12,11 +12,11 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from subversion.store.blocks import rederive
+from subversion.store.ingest import connect
+from subversion.store.research import DEFAULT_REGISTRY, decide, reconcile, rows, summary
+
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-from subversion.store.blocks import rederive  # noqa: E402
-from subversion.store.ingest import connect  # noqa: E402 -- local package path is initialized above
-from subversion.store.research import DEFAULT_REGISTRY, decide, reconcile, rows, summary  # noqa: E402
 
 # Columns derived from evidence by a versioned rule, not evidence themselves. A re-derivation
 # changes them on purpose and records each change (`block_rederivation`), so they are left out of

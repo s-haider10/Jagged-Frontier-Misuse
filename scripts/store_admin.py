@@ -26,9 +26,7 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-
-from subversion.store.ingest import decompress, file_sha256  # noqa: E402
+from subversion.store.ingest import decompress, file_sha256
 
 
 def backup(db: Path, to: Path, label: str | None = None) -> Path:

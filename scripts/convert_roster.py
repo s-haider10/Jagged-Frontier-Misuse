@@ -29,8 +29,6 @@ from collections.abc import Sequence
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
 
 # A lever is the bucket a payload sits in; the payload decides what happens. Mapped from each
 # family's stated axis, not from its prose.

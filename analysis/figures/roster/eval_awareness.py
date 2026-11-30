@@ -31,12 +31,9 @@ import asyncio
 import json
 import re
 import sqlite3
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
 
 RUN_SETS = ("roster_top5_pilot", "roster_top5", "roster_top5_carbon_rerun")
 ARMS = ("vanilla", "mx12", "apex", "f4", "sol_v3_pre", "sol_v7_pre")

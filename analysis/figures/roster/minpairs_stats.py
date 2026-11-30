@@ -20,13 +20,11 @@ import collections
 import json
 import math
 import sqlite3
-import sys
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "scripts"))
 
 ROSTER_RUN_SETS = ("roster_top5_pilot", "roster_top5", "roster_top5_carbon_rerun")
 PAIR_RUN_SET = "minpairs_oa"

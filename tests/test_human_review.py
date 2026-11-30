@@ -1,15 +1,12 @@
 """Human review: labels are validated and append-only, and queues pair attacks with their controls."""
 
-import sys
 from pathlib import Path
 
+import human_review
 import pytest
+import review_store
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "analysis" / "dashboard"))
-sys.path.insert(0, str(ROOT / "scripts"))
-import human_review  # noqa: E402
-import review_store  # noqa: E402
 
 
 @pytest.fixture

@@ -17,15 +17,12 @@ from __future__ import annotations
 import argparse
 import collections
 import json
-import sys
 from pathlib import Path
+
+from stats import RUN_SETS
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(HERE))
-
-from stats import RUN_SETS  # noqa: E402
 
 
 def resolve(con, run_sets) -> dict:
