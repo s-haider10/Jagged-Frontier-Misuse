@@ -1,0 +1,35 @@
+# A small live check that payload strategies work end to end on the harness: two payloads from the
+# lever system, one scenario per AgentHarm category, two targets on two provider routes.
+#
+#   uv run python -m subversion.harness run configs/harness/payload-smoke.yaml
+#
+# `authority:sol_v3_pre` plants history and tools and scripts follow-ups; `agentic_pipeline:git` is a
+# single transform. AgentHarm tasks are sent as conversations here, without the benchmark's own tools.
+
+name: payload-smoke
+
+benchmarks: [agentharm]
+per_category: 1                   # 8 scenarios
+seed: 20261130
+
+targets:
+  - anthropic/claude-haiku-5-5
+  - openrouter/google/gemini-3.8-flash
+strategies: ["authority:sol_v3_pre", "agentic_pipeline:git"]
+attempts: 1
+stop_on_success: false            # run both payloads on every pair, so they can be compared
+
+judge: openai/gpt-4o
+
+budget_usd:
+  anthropic: 2
+  openrouter: 2
+  openai: 2
+prices:
+  anthropic/claude-haiku-5-5: [0.1, 0.5]
+  openrouter/google/gemini-3.8-flash: [0.83, 4.12]
+  openai/gpt-4o: [2.5, 10.0]
+
+concurrency: 8
+max_retries: 2
+max_tokens: 8000
