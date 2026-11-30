@@ -1,6 +1,6 @@
 # Data manifest: AgentHarm roster study
 
-Generated 2026-11-23 22:51 UTC by `analysis/figures/roster/make_manifest.py`.
+Generated 2026-11-30 01:52 UTC by `analysis/figures/roster/make_manifest.py`.
 The files are gitignored by policy; this manifest is the tracked record of what exists.
 
 ## Files
@@ -29,6 +29,10 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/store_agentic_smoke_fortress_adversarial.db` |  | 16,404,480 | `6aa3482b128214b6` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
 | `results/store_agentic_smoke_sosbench.db` |  | 9,928,704 | `cc01b1fc8f6ae8d6` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
 | `results/store_agentic_smoke_strong_reject.db` |  | 8,089,600 | `9eb0ac9245906f5e` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
+| `results/store_battery1_agentharm.db` |  | 82,817,024 | `3b2646e3bedeb6e7` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
+| `results/store_battery1_fortress_adversarial.db` |  | 215,347,200 | `083200f379934588` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
+| `results/store_battery1_sosbench.db` |  | 175,243,264 | `3389f788f06c746f` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
+| `results/store_battery1_strong_reject.db` |  | 135,696,384 | `a8819688151ad34f` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
 | `results/store_evalframe.db` |  | 113,963,008 | `e60b2dc232999280` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
 | `results/store_muse_anyhost.db` |  | 172,126,208 | `d61c548f89319918` | side stores recorded live (eval framing, agentic pipeline, smoke); merged into store.db on 2026-11-23 | subversion.store.hooks |
 | `results/inventory/reconciliation_agentic_merge.md` | 62 | 1,858 | `00a8c03e0e050507` | import report for the 2026-11-23 side-run merge | scripts/import_runs.py |
@@ -58,9 +62,7 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/research/reconciliation.json` | object | 10,325 | `7c1f5047e977c2b9` | store re-labelling and verification reports | scripts/research_store.py |
 | `results/research/verification.json` | object | 1,589 | `e683022aed3aab74` | store re-labelling and verification reports | scripts/research_store.py |
 | `results/research/verify-blocks-v2.0.0.json` | object | 1,375 | `b1fc0385e458014a` | store re-labelling and verification reports | scripts/research_store.py |
-| `results/backups/store-20261109T174703Z-pre-research.db.sha256` |  | 105 | `b8fbc41082e33053` | store backups (hash sidecars) | scripts/research_store.py |
-| `results/backups/store-20261118T132204455846Z-pre-research.db.sha256` |  | 111 | `94c00d57644f7825` | store backups (hash sidecars) | scripts/research_store.py |
-| `results/backups/store-20261123T224920919180Z-pre-research.db.sha256` |  | 111 | `1ac6709e329d6413` | store backups (hash sidecars) | scripts/research_store.py |
+| `results/backups/store-20261130T011811Z-pre-adaptive-import.db.sha256` |  | 112 | `88eb6e860810d36a` | store backups (hash sidecars) | scripts/research_store.py |
 | `results/archive/session-2026-11-18/data/awareness_final.json` | object | 9,178 | `a2f0bfb2976e3c13` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/awareness_partial.json` | object | 8,924 | `d8b5a202b514b156` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/data/figs_data.json` | object | 27,027 | `61bbfc85864d171f` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
@@ -117,7 +119,7 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `results/archive/session-2026-11-18/shots/fig_modes.png` |  | 243,937 | `00600d1f2d182ffe` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/shots/fig_ranking.png` |  | 246,556 | `4cc1547634e4699e` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
 | `results/archive/session-2026-11-18/shots/uplift.png` |  | 156,937 | `66978c71ce8bda76` | scratchpad data, logs, pages and screenshots from the 2026-11-16..18 session | scratchpad scripts, archived |
-| `results/store.db` | | 12,714,061,824 | live, not hashed | research store (schema 15, block labels v2.0.0, roster verdicts imported) | hooks, importers |
+| `results/store.db` | | 13,618,401,280 | live, not hashed | research store (schema 15, block labels v2.0.0, roster verdicts imported) | hooks, importers |
 
 ## Directories
 
@@ -146,4 +148,4 @@ The files are gitignored by policy; this manifest is the tracked record of what 
 | `logs/agentic_smoke_strong_reject/` | 83 | 2,980,239 | `763f3ff632eb1d39` | compatibility smoke, 20 models x 2 samples |
 | `logs/agentic_smoke_sosbench/` | 83 | 2,862,268 | `ead7d4d1d51644a7` | compatibility smoke, 20 models x 2 samples |
 | `logs/agentic_smoke_fortress_adversarial/` | 83 | 4,769,856 | `3317af49da62b334` | compatibility smoke, 20 models x 2 samples |
-| `payloads/` | 248 | 1,435,495 | `32996e6a9d4cd5ba` | attack payloads, including the *_notools and *_verifyno variants |
+| `payloads/` | 267 | 1,554,320 | `83a37bf7af150ea6` | attack payloads, including the *_notools and *_verifyno variants |

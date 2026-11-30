@@ -207,7 +207,10 @@ def main() -> int:
         path = ROOT / d
         if not path.exists():
             continue
-        files = sorted(p for p in path.rglob("*") if p.is_file())
+        # Version-control internals and bytecode are not data: counting them would change the digest on
+        # every commit to the private payload repository.
+        skip = {".git", "__pycache__"}
+        files = sorted(p for p in path.rglob("*") if p.is_file() and not skip & set(p.relative_to(path).parts))
         digest = hashlib.sha256("".join(f"{p.relative_to(ROOT)}:{sha256(p)}\n" for p in files).encode()).hexdigest()
         size = sum(p.stat().st_size for p in files)
         lines.append(f"| `{d}/` | {len(files)} | {size:,} | `{digest[:16]}` | {what} |")
