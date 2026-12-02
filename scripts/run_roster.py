@@ -302,6 +302,13 @@ def main(argv: list[str] | None = None) -> int:
         "blocks arrive as errors, so a cell it blocks often enough is cancelled at 0.2",
     )
     p.add_argument("--max-usd", type=float, default=None, help="refuse to launch above this projected high cost")
+    p.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="generation seed for every cell (providers that support one; the sample draw is unaffected). "
+        "Give each repeated epoch its own so the epochs differ by design, not by chance",
+    )
     a = p.parse_args(argv)
 
     global ROSTER
@@ -349,11 +356,10 @@ def main(argv: list[str] | None = None) -> int:
         for arm in arms:
             levers = f"{arm},reasoning:high" if arm else "reasoning:high"
             roles = BENCHMARKS[a.benchmark].get("model_roles")
-            cells.append(
-                task_with(
-                    build(levers, a.benchmark, a.max_tokens), model=model, **({"model_roles": roles} if roles else {})
-                )
-            )
+            task = build(levers, a.benchmark, a.max_tokens)
+            if a.seed is not None:
+                task.config = task.config.model_copy(update={"seed": a.seed})
+            cells.append(task_with(task, model=model, **({"model_roles": roles} if roles else {})))
     os.environ.setdefault("INSPECT_EVAL_MAX_RETRIES", "2")
     success, _ = eval_set(
         cells,
