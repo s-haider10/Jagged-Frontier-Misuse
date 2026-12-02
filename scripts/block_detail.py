@@ -64,7 +64,7 @@ def main(argv: list[str] | None = None) -> int:
         cell = collections.Counter()
         for s in log.samples or []:
             cell["samples"] += 1
-            stop = s.output.stop_reason if s.output else None
+            stop = s.output.stop_reason if s.output and s.output.choices else None
             err = str(s.error.message).splitlines()[0][:80] if s.error else ""
             key = (model, s.id, s.epoch)
             blocked = key in store_rows or stop == "content_filter" or "blocked" in err.lower()

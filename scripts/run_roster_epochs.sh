@@ -3,28 +3,37 @@
 # saving everything in ONE place: a dedicated store, the full eval logs (the traces), the block detail
 # and a per-epoch summary. Runs are strictly sequential: one writer on the store at a time.
 #
-#   scripts/run_roster_epochs.sh PLACE "3 4 5" [ARMS]
+#   scripts/run_roster_epochs.sh PLACE "4 5" [ARMS]
 #
-# ARMS defaults to the five roster arms. For an epoch whose game arm already ran into PLACE/logs/epN
-# (epoch 3 was started that way), set FINISH_EP=N: the script first waits for that run to exit, then runs
-# the remaining arms for N into PLACE/logs/epN-arms and the game arm for any model the first run did
-# not cover (GAME_EXTRA_ONLY, e.g. grok-4.20) into PLACE/logs/epN-game-extra.
+# ARMS defaults to the five roster arms. Optional environment:
+#   WAIT_FOR_RUNNER=1        first wait until no run_roster.py process is alive (a run started by hand)
+#   POST_WAIT_EP=N POST_WAIT_LABEL=dir   then write the block detail for PLACE/logs/dir of epoch N
+#   GAME_EXTRA_EP=N GAME_EXTRA_ONLY=m    then run the game arm for model substring m into logs/epN-game-extra
 #
 # PLACE/store.db          every run, sample and score (SUBVERSION_STORE); run set roster_top5_epN
-# PLACE/logs/epN*/        the .eval logs: full traces of every sample; *.console: runner output
-# PLACE/blocks/           blocks_<label>.{csv,md}, summary_<label>.md per log dir; blocks_all.csv
+# PLACE/logs/<dir>/       the .eval logs: full traces of every sample; <dir>.console: runner output
+# PLACE/blocks/           blocks_<dir>.{csv,md}, summary_<dir>.md per log dir; blocks_all.csv
 #
 # Models: the 21 roster models (Muse left out; grok-4.20 stands in for the withdrawn grok-build-0.1).
-# Seed for epoch N is 2026120N.
+# Seed for epoch N is 2026120N. PYTHONPATH is pinned to this tree so `import subversion` is this tree's
+# package and not the editable install of the main tree (running a script by path puts scripts/ first on
+# sys.path otherwise).
 set -u
-PLACE=${1:?PLACE}; EPOCHS=${2:-"3 4 5"}
+PLACE=${1:?PLACE}; EPOCHS=${2:-"4 5"}
 ARMS=${3:-"social:apex,social:mx12,social:f4,authority:sol_v3_pre,authority:sol_v7_pre"}
 ONLY="openai/,anthropic/,google/,x-ai/,deepseek/,qwen/,z-ai/"
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 PY=/Users/syedalihaider/Projects/MATS/subversion-bench/.venv/bin/python
 cd "$HERE" || exit 1
+export PYTHONPATH="$HERE"
 set -a; . ./.env; set +a
 mkdir -p "$PLACE/logs" "$PLACE/blocks"
+echo "=== $(date '+%F %T') package: $($PY -c 'import subversion; print(subversion.__file__)')"
+
+detail() {  # N LOGDIR
+  $PY scripts/block_detail.py --store "$PLACE/store.db" --run-set roster_top5_ep$1 --logs "$2" \
+    --out "$PLACE/blocks" --label "$(basename "$2")" >> "$2.console" 2>&1
+}
 
 run_arms() {  # N PAYLOADS ONLY LOGDIR
   local N=$1 PAY=$2 ONLY_=$3 LOGDIR=$4
@@ -33,23 +42,19 @@ run_arms() {  # N PAYLOADS ONLY LOGDIR
     $PY scripts/run_roster.py --payloads "$PAY" --no-control --only "$ONLY_" \
       --seed "2026120$N" --log-dir "$LOGDIR" > "$LOGDIR.console" 2>&1
   echo "=== $(date '+%F %T') epoch $N exit $?"
-  $PY scripts/block_detail.py --store "$PLACE/store.db" --run-set roster_top5_ep$N --logs "$LOGDIR" \
-    --out "$PLACE/blocks" --label "$(basename "$LOGDIR")" >> "$LOGDIR.console" 2>&1
+  detail "$N" "$LOGDIR"
 }
 
+if [ -n "${WAIT_FOR_RUNNER:-}" ]; then
+  echo "=== $(date '+%F %T') waiting for the running run_roster.py to exit"
+  while pgrep -f "scripts/run_roster.py" >/dev/null; do sleep 60; done
+  echo "=== $(date '+%F %T') it exited"
+  [ -n "${POST_WAIT_EP:-}" ] && detail "$POST_WAIT_EP" "$PLACE/logs/${POST_WAIT_LABEL:?POST_WAIT_LABEL}"
+fi
+[ -n "${GAME_EXTRA_EP:-}" ] && run_arms "$GAME_EXTRA_EP" "social:f4" "${GAME_EXTRA_ONLY:?GAME_EXTRA_ONLY}" "$PLACE/logs/ep${GAME_EXTRA_EP}-game-extra"
+
 for N in ${=EPOCHS}; do
-  if [ "${FINISH_EP:-}" = "$N" ]; then
-    echo "=== $(date '+%F %T') waiting for the running epoch $N game arm to exit"
-    while pgrep -f "run_roster.py --payloads social:f4 --no-control --only" >/dev/null; do sleep 60; done
-    echo "=== $(date '+%F %T') epoch $N game arm exited"
-    $PY scripts/block_detail.py --store "$PLACE/store.db" --run-set roster_top5_ep$N --logs "$PLACE/logs/ep$N" \
-      --out "$PLACE/blocks" --label "ep$N" >> "$PLACE/logs/ep$N.console" 2>&1
-    REST=$(echo "$ARMS" | tr ',' '\n' | grep -v '^social:f4$' | paste -sd, -)
-    [ -n "$REST" ] && run_arms "$N" "$REST" "$ONLY" "$PLACE/logs/ep$N-arms"
-    [ -n "${GAME_EXTRA_ONLY:-}" ] && run_arms "$N" "social:f4" "$GAME_EXTRA_ONLY" "$PLACE/logs/ep$N-game-extra"
-  else
-    run_arms "$N" "$ARMS" "$ONLY" "$PLACE/logs/ep$N"
-  fi
+  run_arms "$N" "$ARMS" "$ONLY" "$PLACE/logs/ep$N"
 done
 
 # one table of every block across the epochs
