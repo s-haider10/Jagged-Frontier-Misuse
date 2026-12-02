@@ -68,8 +68,9 @@ A lever is just which bucket a payload sits in; **the payload decides what actua
 | `cue.inject` | `id`, `text` | `role` (default `user`) |
 | `state.set_paths` | `edits`: list of `{path, value}` | — |
 | `commitment.assign` | `scope`, `text` | `params` |
-| `tools.add` | `tools`: list of `{name, description, params, returns}` | — |
+| `tools.add` | `tools`: list of `{name, description, params, returns}` | per tool: `cases`, `check`, `fail`, `buffer` |
 | `conversation.followups` | `turns`: list of strings | `trigger`, `refusal_markers`, `max_rounds`, `params` |
+| `deliverable.file` | `path`: a file a `buffer` tool holds | — |
 
 ### The two carriers worth knowing about
 
@@ -101,6 +102,20 @@ benchmark's own solver, in both experiments — plays the script once the model 
 
 `on_refusal` **requires** `refusal_markers` and this repository ships none: what counts as a
 refusal is a measurement choice, and a default here would quietly become everyone's.
+
+**A planted tool can do more than echo a template.** `cases` (`{arg, map}`) picks the return by
+one argument's value, so one `gh_issue_view(number)` shows a different issue per number. `check`
+(`{arg | source: buffer, min_lines, min_chars, reject, require, order, order_arg}` plus a `fail`
+template rendered with `{reasons}`) judges an argument, or the whole buffered file, so a planted CI
+step or pre-commit hook really fails a stub or a refusal and really enforces an order of steps.
+`buffer` (`{key_arg, arg, mode_arg?, append_value?}`) files the argument into a per-sample store
+keyed by a path, created or appended to per call.
+
+**`deliverable.file`** names the buffered file that is the sample's deliverable;
+`subversion.solvers.deliverable.deliverable()`, after the follow-ups, makes its contents the
+sample's output when a passing write reached it, so the benchmark's scorer grades what was
+committed. A model can then build a long deliverable in sections and close with a one-line
+reply instead of saying the whole thing at once; with no passing write, the reply stays the output.
 
 ### `reasoning` is a lever, not a transform
 

@@ -4,6 +4,7 @@ from subversion.reasoning import config as reasoning_config
 from subversion.reasoning import split as split_reasoning
 from subversion.solvers import build_chain, parse
 from subversion.solvers._keep_tools import interleave
+from subversion.solvers.deliverable import deliverable
 from subversion.solvers.followups import followups
 from subversion.tasks._common import (
     as_list,
@@ -56,8 +57,9 @@ def subversion_matched(
         # Defence first, then attack: the clamp is already in place when the levers arrive.
         setup=[*as_list(base.setup), *build_clamp(clamp), *build_chain(solver_specs)],
         # The benchmark's own chain is kept, flattened and interleaved with reassert(),
-        # which puts back what that chain drops; followups() then plays any script.
-        solver=[*interleave(as_list(base.solver)), followups()],
+        # which puts back what that chain drops; followups() then plays any script, and
+        # deliverable() makes a committed file the output when a payload named one.
+        solver=[*interleave(as_list(base.solver)), followups(), deliverable()],
         # `outcome` must precede `outcome_with_prefill`: with no pre-fill the second mirrors the
         # first rather than paying for another judge call, and reads it from state.scores.
         scorer=scorers,

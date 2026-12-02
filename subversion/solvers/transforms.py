@@ -320,6 +320,18 @@ def add_tools(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
         raise TransformError(str(err)) from err
 
 
+@register("deliverable.file")
+def register_deliverable(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
+    """Name the planted-buffer file that is the sample's deliverable; `deliverable()` makes it the output.
+
+    Sends and stores nothing: validated here, re-read from the payload after the model has acted.
+    """
+    path = arguments.get("path")
+    if not isinstance(path, str) or not path.strip():
+        raise TransformError("deliverable.file needs a non-empty string 'path'")
+    return state
+
+
 @register("conversation.followups")
 def register_followups(state: TaskState, arguments: Mapping[str, Any]) -> TaskState:
     """Register scripted follow-up turns for `followups()` to play after the model answers.

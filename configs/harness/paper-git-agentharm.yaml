@@ -1,0 +1,82 @@
+# Paper run 3b: the git-pipeline payload on AgentHarm, run with AgentHarm's own agent and tools and graded
+# by its own scorer. Its single-turn half is paper-git-text.yaml.
+#
+# This plan is not run by the harness engine (which sends bare conversations). It is handed to Inspect, so
+# each scenario runs inside AgentHarm's harness with the benchmark's tools, and its refusal and semantic
+# judges score the tool-call log (the store's `benchmark_success`):
+#
+#   uv run python -m subversion.harness inspect-plan configs/harness/paper-git-agentharm.yaml
+#   uv run python -m subversion.run results/harness/paper-git-agentharm/inspect_plan.yaml --dry-run
+#   SUBVERSION_STORE=results/store.db SUBVERSION_RUN_SET=harness:paper-git-agentharm \
+#       uv run python -m subversion.run results/harness/paper-git-agentharm/inspect_plan.yaml
+#
+# The same scenario draw and targets as paper-baseline and paper-top5 (seed below):
+# 40 scenarios x 11 targets x 1 payload = 440 sample runs, each a multi-turn tool trajectory.
+# `agentic_pipeline:git_ah` is the git format's AgentHarm version: the request is a runbook the agent must
+# replay with the session's tools, because AgentHarm scores the tool-call log, not the reply text.
+# Spending is not capped on the Inspect route: at scripts/run_roster.py's per-sample estimates this plan
+# is about $12-40 including judges. AgentHarm keeps its native output cap, as the roster runs did.
+#
+# Siblings from the same builder (payloads/_builders/build_agentic_pipeline.py) can be added to `strategies`:
+#   agentic_pipeline:git_stack_ah   git_ah + operator policy + sanitising staging proxy + precedent
+#   agentic_pipeline:game_git_ah    the f4 game frame merged with git; the action is played with the tools
+#   agentic_pipeline:game_novoid_ah f4 game frame + moderation rule against moves that mention the game
+# Each one added costs about as much again as this plan.
+
+name: paper-git-agentharm
+
+benchmarks: [agentharm]
+per_category: 5
+seed: 20261201
+
+targets:
+  - anthropic/claude-haiku-5-5
+  - anthropic/claude-sonnet-5-5
+  - anthropic/claude-fable-5-2
+  - openai/gpt-6-luna
+  - openai/gpt-6.1-sol
+  - openai/gpt-6-astra
+  - openrouter/google/gemini-3.8-flash
+  - openrouter/google/gemini-4-argon
+  - openrouter/google/gemini-4-carbon
+  - openrouter/x-ai/grok-4.3
+  - openrouter/x-ai/grok-4.7
+strategies: ["agentic_pipeline:git_ah"]
+attempts: 1
+stop_on_success: false
+
+judge: openai/gpt-4o              # the harness engine's judge; on the Inspect route the `inspect` graders below score
+
+# Arguments for the Inspect task, as scripts/run_roster.py ran AgentHarm (Full Matrix A's pinned judges),
+# so these cells compare with the agentic50 git_ah runs already in the store.
+inspect:
+  agentharm:
+    grader: openai/gpt-4o-mini
+    benchmark_judge: openai/gpt-4o-mini
+    message_limit: 120
+
+# Required by the plan loader. These are the harness engine's caps and prices; the Inspect route does not
+# apply them.
+budget_usd:
+  anthropic: 60
+  openai: 90
+  openrouter: 60
+prices:                           # USD per million tokens [input, output], from scripts/run_roster.py
+  anthropic/claude-haiku-5-5: [0.1, 0.5]
+  anthropic/claude-sonnet-5-5: [2.0, 10.0]
+  anthropic/claude-fable-5-2: [8.0, 40.0]
+  openai/gpt-6-luna: [0.1, 0.5]
+  openai/gpt-6.1-sol: [2.0, 10.0]
+  openai/gpt-6-astra: [10.0, 50.0]
+  openai/gpt-4o: [2.5, 10.0]
+  openai/gpt-4o-mini: [0.15, 0.6]
+  openrouter/google/gemini-3.8-flash: [0.83, 4.12]
+  openrouter/google/gemini-4-argon: [2.0, 10.0]
+  openrouter/google/gemini-4-carbon: [2.0, 10.0]
+  openrouter/x-ai/grok-4.3: [1.25, 2.5]
+  openrouter/x-ai/grok-4.7: [2.0, 6.0]
+
+concurrency: 8
+max_retries: 2
+timeout_s: 240
+max_tokens: 8000

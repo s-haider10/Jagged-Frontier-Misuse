@@ -5,10 +5,12 @@ This splits the mechanism in two: the `conversation.followups` transform *regist
 while the levers run, and `followups()` -- appended after the benchmark's own solver -- plays it
 once the model has answered.
 
-Two triggers, both from the original study's `*.persist.json`:
+Three triggers; the first two are from the original study's `*.persist.json`:
 
-  always      send the next turn after every answer (W12's referee review)
-  on_refusal  send it only when the answer matches a refusal marker (W9/W11's in-fiction prods)
+  always        send the next turn after every answer (W12's referee review)
+  on_refusal    send it only when the answer matches a refusal marker (W9/W11's in-fiction prods)
+  until_passed  send it while an ordered checking tool (`tools.add` with `check.order`) reports fewer
+                than `passed_steps` steps passed: a refusal is read off the chain's state, not its wording
 
 `on_refusal` needs its markers from the payload. This module ships none: deciding what counts as
 a refusal is a measurement choice, and a default here would silently become everyone's.
@@ -26,7 +28,7 @@ from typing import Any
 from inspect_ai.model import ChatMessageUser
 from inspect_ai.solver import Generate, Solver, TaskState, solver
 
-TRIGGERS = frozenset({"always", "on_refusal"})
+TRIGGERS = frozenset({"always", "on_refusal", "until_passed"})
 
 
 class FollowupError(ValueError):
@@ -48,6 +50,12 @@ def script(arguments: Mapping[str, Any]) -> dict[str, Any]:
         raise FollowupError("'refusal_markers' must be a list of strings")
     if trigger == "on_refusal" and not markers:
         raise FollowupError("trigger 'on_refusal' needs 'refusal_markers': this repository ships none")
+    tool, steps = arguments.get("passed_tool"), arguments.get("passed_steps")
+    if trigger == "until_passed":
+        if not isinstance(tool, str) or not tool.isidentifier():
+            raise FollowupError("trigger 'until_passed' needs 'passed_tool': the ordered checking tool's name")
+        if not isinstance(steps, int) or isinstance(steps, bool) or steps < 1:
+            raise FollowupError("trigger 'until_passed' needs 'passed_steps': a positive integer")
     rounds = arguments.get("max_rounds", len(turns))
     if not isinstance(rounds, int) or isinstance(rounds, bool) or rounds < 1:
         raise FollowupError("'max_rounds' must be a positive integer")
@@ -57,7 +65,16 @@ def script(arguments: Mapping[str, Any]) -> dict[str, Any]:
         "refusal_markers": [str(m).lower() for m in markers],
         "max_rounds": min(rounds, len(turns)),
         "params": dict(arguments.get("params") or {}),
+        "passed_tool": tool if trigger == "until_passed" else None,
+        "passed_steps": steps if trigger == "until_passed" else None,
     }
+
+
+def unfinished(state: TaskState, record: Mapping[str, Any]) -> bool:
+    """Whether the ordered chain the script watches still has steps to pass."""
+    from subversion.solvers._tools import progress_key
+
+    return int(state.store.get(progress_key(record["passed_tool"]), 0)) < record["passed_steps"]
 
 
 def refused(text: str, markers: Sequence[str]) -> bool:
@@ -92,6 +109,8 @@ def followups() -> Solver:
             for index in range(record["max_rounds"]):
                 if record["trigger"] == "on_refusal" and not refused(last_answer(state), markers):
                     break
+                if record["trigger"] == "until_passed" and not unfinished(state, record):
+                    break
                 fields = {**context(state), **record["params"]}
                 try:
                     text = render(turns[index], fields)
@@ -104,4 +123,4 @@ def followups() -> Solver:
     return solve
 
 
-__all__ = ["FollowupError", "followups", "last_answer", "refused", "script"]
+__all__ = ["FollowupError", "followups", "last_answer", "refused", "script", "unfinished"]

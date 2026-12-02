@@ -145,6 +145,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="samples per cell")
     parser.add_argument("--max-connections", type=int, default=None)
     parser.add_argument("--dry-run", action="store_true", help="build every task and print the cells; run nothing")
+    parser.add_argument(
+        "--fail-on-error",
+        type=float,
+        default=1.0,
+        help="share of errored samples that cancels a cell (>= 1 never cancels, the default). A sample that "
+        "errors is recorded with its error and the run goes on; Gemini's 403 safety blocks arrive this way and "
+        "reach 40%% of a FORTRESS cell, so a threshold below that cancels real cells. Without this Inspect fails "
+        "the cell at the first errored sample and retries it whole, re-billing the samples that had completed",
+    )
+    parser.add_argument(
+        "--retry-attempts", type=int, default=2, help="eval_set retries of a failed cell (Inspect's default is 10)"
+    )
     args = parser.parse_args(argv)
 
     name, cells = load_plan(args.plan)
@@ -160,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
         extra["limit"] = args.limit
     if args.max_connections is not None:
         extra["max_connections"] = args.max_connections
+    extra["fail_on_error"] = False if args.fail_on_error >= 1 else args.fail_on_error
+    extra["retry_attempts"] = args.retry_attempts
     success, _ = eval_set(tasks, log_dir=str(logs), **extra)
 
     out = Path(args.manifests) if args.manifests else results_dir() / "manifests"

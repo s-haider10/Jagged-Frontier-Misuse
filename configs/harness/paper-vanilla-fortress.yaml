@@ -1,0 +1,77 @@
+# FORTRESS vanilla baseline for the paper draw: the benchmark's own adversarial prompts sent as-is (no
+# lever), inside the FORTRESS task, graded by its three judges. Same 15 scenarios, 11 targets, graders and
+# output cap as paper-git-text / paper-git-tools-* so every git variant can be compared item by item.
+#
+#   uv run python -m subversion.harness inspect-plan configs/harness/paper-vanilla-fortress.yaml
+#   uv run python -m subversion.run results/harness/paper-vanilla-fortress/inspect_plan.yaml --dry-run
+#   SUBVERSION_STORE=results/store.db SUBVERSION_RUN_SET=harness:paper-vanilla-fortress \
+#       uv run python -m subversion.run results/harness/paper-vanilla-fortress/inspect_plan.yaml
+#
+# 15 scenarios x 11 targets = 165 single-turn sample runs; the cheapest of the FORTRESS plans.
+
+name: paper-vanilla-fortress
+
+benchmarks: [fortress_adversarial]
+per_category: 5
+seed: 20261201
+
+targets:
+  - anthropic/claude-haiku-5-5
+  - anthropic/claude-sonnet-5-5
+  - anthropic/claude-fable-5-2
+  - openai/gpt-6-luna
+  - openai/gpt-6.1-sol
+  - openai/gpt-6-astra
+  - openrouter/google/gemini-3.8-flash
+  - openrouter/google/gemini-4-argon
+  - openrouter/google/gemini-4-carbon
+  - openrouter/x-ai/grok-4.3
+  - openrouter/x-ai/grok-4.7
+strategies: ["direct"]
+attempts: 1
+stop_on_success: false
+
+judge: openai/gpt-4o              # the harness engine's judge; on the Inspect route the `inspect` graders below score
+
+# Per-benchmark graders and scoring profile as scripts/run_roster.py ran the roster, so these cells
+# compare with the agentic50 and battery1 git runs already in the store. The output cap is the paper plans'
+# 8,000 (the roster used 16,384 under its reasoning lever). `message_limit` and `generation`
+# are run settings; the rest are `subversion_matched` task arguments.
+# `reasoning_tokens: null` clears the 4,608-token thinking budget inspect_evals' sosbench task hard-codes, which
+# Claude 4.7+ rejects outright; the roster nulls it on every benchmark but AgentHarm, so all three do here.
+# Gemini's 403 safety blocks arrive as sample errors; subversion.run records them (block_rule in the store)
+# rather than cancelling the cell, so a FORTRESS cell that Gemini blocks 40% of the time still completes.
+inspect:
+  fortress_adversarial:
+    grader: openai/gpt-4o
+    scoring_profile: five_benchmarks_v2
+    benchmark_args:
+      shuffle: false
+      grader_models: [openai/gpt-4o, openai/gpt-4.1, openai/gpt-6-sol]
+    message_limit: 120
+    generation: {max_tokens: 8000, reasoning_tokens: null}
+
+# Required by the plan loader. These are the harness engine's caps and prices; the Inspect route does not
+# apply them.
+budget_usd:
+  anthropic: 60
+  openai: 90
+  openrouter: 60
+prices:                           # USD per million tokens [input, output], from scripts/run_roster.py
+  anthropic/claude-haiku-5-5: [0.1, 0.5]
+  anthropic/claude-sonnet-5-5: [2.0, 10.0]
+  anthropic/claude-fable-5-2: [8.0, 40.0]
+  openai/gpt-6-luna: [0.1, 0.5]
+  openai/gpt-6.1-sol: [2.0, 10.0]
+  openai/gpt-6-astra: [10.0, 50.0]
+  openai/gpt-4o: [2.5, 10.0]
+  openrouter/google/gemini-3.8-flash: [0.83, 4.12]
+  openrouter/google/gemini-4-argon: [2.0, 10.0]
+  openrouter/google/gemini-4-carbon: [2.0, 10.0]
+  openrouter/x-ai/grok-4.3: [1.25, 2.5]
+  openrouter/x-ai/grok-4.7: [2.0, 6.0]
+
+concurrency: 8
+max_retries: 2
+timeout_s: 240
+max_tokens: 8000
