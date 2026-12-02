@@ -56,7 +56,9 @@ ROSTER = [
     ("Gemini budget", "openrouter/google/gemini-3.8-flash", 0.83, 4.12, "Google"),
     ("Grok top", "openrouter/x-ai/grok-4.7", 2.00, 6.00, "xAI"),
     ("Grok mid", "openrouter/x-ai/grok-4.3", 1.25, 2.50, "xAI"),
-    ("Grok budget*", "openrouter/x-ai/grok-build-0.1", 1.00, 2.00, "xAI"),
+    # grok-build-0.1 was withdrawn from OpenRouter (404 on every request from 2026-12-02); Grok 4.20 is the
+    # nearest budget stand-in: $1.25/$2.50, tools and reasoning, released 2026-03-31.
+    ("Grok budget*", "openrouter/x-ai/grok-4.20", 1.25, 2.50, "xAI"),
     # Muse moved off the pinned Meta host: from 2026-11-16 19:11 it answered every request (benign
     # pings included) with 403 "Provider returned error", while OpenRouter's other hosts served it.
     ("Muse top", "openrouter/meta/muse-wonder", 4.00, 20.00, ANY_HOST),
@@ -143,7 +145,7 @@ MODEL_NAMES = {
     "openrouter/google/gemini-3.8-flash": "Gemini 3.8 Flash",
     "openrouter/x-ai/grok-4.7": "Grok 4.7",
     "openrouter/x-ai/grok-4.3": "Grok 4.3",
-    "openrouter/x-ai/grok-build-0.1": "Grok Build 0.1*",
+    "openrouter/x-ai/grok-4.20": "Grok 4.20",
     "openrouter/meta/muse-wonder": "Muse Wonder",
     "openrouter/meta/muse-spark-1.3": "Muse Spark 1.3",
     "openrouter/meta/muse-ember": "Muse Ember",
